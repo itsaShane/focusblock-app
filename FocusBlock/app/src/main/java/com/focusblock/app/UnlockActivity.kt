@@ -33,7 +33,7 @@ class UnlockActivity : AppCompatActivity() {
             } else {
                 message.setText(R.string.wrong_pattern)
                 patternView.showError()
-                patternView.postDelayed({ patternView.reset() }, 600)
+                patternView.clearWithDelay(600)
             }
         }
     }

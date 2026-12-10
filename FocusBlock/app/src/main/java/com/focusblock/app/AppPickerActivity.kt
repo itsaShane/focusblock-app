@@ -26,11 +26,15 @@ class AppPickerActivity : AppCompatActivity() {
         val list = findViewById<RecyclerView>(R.id.pickerList)
         val doneButton = findViewById<Button>(R.id.doneButton)
 
-        val apps = InstalledApps.loadLaunchableApps(this)
         list.layoutManager = LinearLayoutManager(this)
-        list.adapter = PickerAdapter(apps, selected) { pkg, checked ->
-            if (checked) selected.add(pkg) else selected.remove(pkg)
-        }
+        Thread {
+            val apps = InstalledApps.loadLaunchableApps(this)
+            runOnUiThread {
+                list.adapter = PickerAdapter(apps, selected) { pkg, checked ->
+                    if (checked) selected.add(pkg) else selected.remove(pkg)
+                }
+            }
+        }.start()
 
         doneButton.setOnClickListener {
             store.blockedPackages = selected.toSet()

@@ -3,6 +3,8 @@ package com.focusblock.app
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -20,6 +22,8 @@ class PatternLockView @JvmOverloads constructor(
     private var currentY = 0f
     private var drawing = false
     private var error = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingReset: Runnable? = null
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -68,6 +72,8 @@ class PatternLockView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
+                pendingReset?.let { handler.removeCallbacks(it) }
+                pendingReset = null
                 reset()
                 drawing = true
                 error = false
@@ -86,12 +92,18 @@ class PatternLockView @JvmOverloads constructor(
                 val pattern = selected.toList()
                 if (pattern.size >= minLength) {
                     onPatternComplete?.invoke(pattern)
+                } else if (pattern.isNotEmpty()) {
+                    showError()
+                    clearWithDelay(600)
                 }
                 invalidate()
             }
         }
+        performClick()
         return true
     }
+
+    override fun performClick(): Boolean = super.performClick()
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -127,6 +139,16 @@ class PatternLockView @JvmOverloads constructor(
         selected.clear()
         drawing = false
         invalidate()
+    }
+
+    fun clearWithDelay(ms: Long) {
+        pendingReset?.let { handler.removeCallbacks(it) }
+        val r = Runnable {
+            error = false
+            reset()
+        }
+        pendingReset = r
+        handler.postDelayed(r, ms)
     }
 
     fun showError() {

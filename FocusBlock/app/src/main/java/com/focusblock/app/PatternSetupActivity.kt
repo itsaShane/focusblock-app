@@ -25,8 +25,17 @@ class PatternSetupActivity : AppCompatActivity() {
 
         title.setText(R.string.pattern_setup_title)
         message.setText(R.string.pattern_draw_first)
+        savedInstanceState?.getIntegerArrayList(KEY_FIRST_PATTERN)?.let {
+            firstPattern = it
+            message.setText(R.string.pattern_draw_again)
+        }
 
         patternView.onPatternComplete = { pattern -> onPatternDrawn(pattern) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        firstPattern?.let { outState.putIntegerArrayList(KEY_FIRST_PATTERN, ArrayList(it)) }
     }
 
     private fun onPatternDrawn(pattern: List<Int>) {
@@ -34,7 +43,7 @@ class PatternSetupActivity : AppCompatActivity() {
         if (first == null) {
             firstPattern = pattern
             message.setText(R.string.pattern_draw_again)
-            patternView.postDelayed({ patternView.reset() }, 400)
+            patternView.clearWithDelay(400)
         } else if (first == pattern) {
             store.setPattern(pattern)
             Toast.makeText(this, R.string.pattern_set, Toast.LENGTH_SHORT).show()
@@ -44,7 +53,11 @@ class PatternSetupActivity : AppCompatActivity() {
             firstPattern = null
             message.setText(R.string.pattern_mismatch)
             patternView.showError()
-            patternView.postDelayed({ patternView.reset() }, 600)
+            patternView.clearWithDelay(600)
         }
+    }
+
+    private companion object {
+        const val KEY_FIRST_PATTERN = "first_pattern"
     }
 }

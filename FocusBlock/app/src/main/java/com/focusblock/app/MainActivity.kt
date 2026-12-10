@@ -41,6 +41,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         store = ScheduleStore(this)
+        savedInstanceState?.getString(KEY_PENDING_APP)?.let { pkg ->
+            pendingApp = AppInfo(pkg, pkg, packageManager.defaultActivityIcon)
+        }
 
         val searchInput = findViewById<EditText>(R.id.searchInput)
         val settingsButton = findViewById<Button>(R.id.settingsButton)
@@ -72,8 +75,23 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        allApps = InstalledApps.loadLaunchableApps(this, includeSelf = !store.hideSelfFromMenu)
-        applyFilter()
+        loadAppsAsync()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingApp?.let { outState.putString(KEY_PENDING_APP, it.packageName) }
+    }
+
+    private fun loadAppsAsync() {
+        val includeSelf = !store.hideSelfFromMenu
+        Thread {
+            val apps = InstalledApps.loadLaunchableApps(this, includeSelf = includeSelf)
+            runOnUiThread {
+                allApps = apps
+                if (::adapter.isInitialized) applyFilter()
+            }
+        }.start()
     }
 
     private fun applyFilter() {
@@ -99,6 +117,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         launch(app)
+    }
+
+    private companion object {
+        const val KEY_PENDING_APP = "pending_app"
     }
 
     private fun launch(app: AppInfo) {

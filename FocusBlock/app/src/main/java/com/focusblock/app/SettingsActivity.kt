@@ -11,6 +11,7 @@ import android.widget.ToggleButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 
@@ -27,6 +28,20 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var daysRow: LinearLayout
     private lateinit var blockedAppsSummary: TextView
     private var updatingUi = false
+    private var pendingLockAction: Int = ACTION_NONE
+
+    private val patternSetupLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK && store.hasPattern) {
+            when (pendingLockAction) {
+                ACTION_PERMANENT -> store.permanentEnabled = true
+                ACTION_VERY_PERMANENT -> confirmVeryPermanent()
+            }
+        }
+        pendingLockAction = ACTION_NONE
+        refreshUi()
+    }
 
     private val dayButtons = mutableMapOf<Int, ToggleButton>()
     private val dayLabels = mapOf(
@@ -37,6 +52,15 @@ class SettingsActivity : AppCompatActivity() {
         5 to R.string.day_fri,
         6 to R.string.day_sat,
         7 to R.string.day_sun
+    )
+    private val dayNames = mapOf(
+        1 to R.string.day_name_mon,
+        2 to R.string.day_name_tue,
+        3 to R.string.day_name_wed,
+        4 to R.string.day_name_thu,
+        5 to R.string.day_name_fri,
+        6 to R.string.day_name_sat,
+        7 to R.string.day_name_sun
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +87,8 @@ class SettingsActivity : AppCompatActivity() {
         permanentSwitch.setOnCheckedChangeListener { _, checked ->
             if (updatingUi || store.veryPermanentEnabled) return@setOnCheckedChangeListener
             if (checked && !store.hasPattern) {
-                startActivity(Intent(this, PatternSetupActivity::class.java))
+                pendingLockAction = ACTION_PERMANENT
+                patternSetupLauncher.launch(Intent(this, PatternSetupActivity::class.java))
             } else {
                 store.permanentEnabled = checked
             }
@@ -130,9 +155,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun confirmVeryPermanent() {
         if (!store.hasPattern) {
-            Toast.makeText(this, R.string.pattern_setup_title, Toast.LENGTH_LONG).show()
-            startActivity(Intent(this, PatternSetupActivity::class.java))
-            refreshUi()
+            pendingLockAction = ACTION_VERY_PERMANENT
+            patternSetupLauncher.launch(Intent(this, PatternSetupActivity::class.java))
             return
         }
         AlertDialog.Builder(this)
@@ -157,22 +181,27 @@ class SettingsActivity : AppCompatActivity() {
                 textOn = getString(labelRes)
                 textOff = getString(labelRes)
                 text = getString(labelRes)
+                contentDescription = getString(dayNames.getValue(day))
                 setOnCheckedChangeListener { _, checked ->
+                    if (updatingUi) return@setOnCheckedChangeListener
                     val current = store.days.toMutableSet()
                     if (checked) current.add(day) else current.remove(day)
                     store.days = current
                 }
             }
             dayButtons[day] = button
+            val margin = (4 * resources.displayMetrics.density).toInt()
             daysRow.addView(button, LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { marginStart = 4; marginEnd = 4 })
+            ).apply { marginStart = margin; marginEnd = margin })
         }
     }
 
     private fun refreshDays() {
+        updatingUi = true
         val selected = store.days
         dayButtons.forEach { (day, button) -> button.isChecked = selected.contains(day) }
+        updatingUi = false
     }
 
     private fun refreshBlockedSummary() {
@@ -201,5 +230,11 @@ class SettingsActivity : AppCompatActivity() {
             onPicked(picker.hour * 60 + picker.minute)
         }
         picker.show(supportFragmentManager, "time_picker")
+    }
+
+    private companion object {
+        const val ACTION_NONE = 0
+        const val ACTION_PERMANENT = 1
+        const val ACTION_VERY_PERMANENT = 2
     }
 }

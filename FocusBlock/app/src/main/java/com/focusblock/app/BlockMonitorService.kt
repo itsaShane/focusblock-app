@@ -21,6 +21,7 @@ class BlockMonitorService : AccessibilityService() {
         if (pkg == packageName) return
         if (!store.isBlocked(pkg)) return
         if (!store.isBlockingActiveNow()) return
+        if (store.isTemporarilyAllowed(pkg)) return
 
         val now = System.currentTimeMillis()
         if (pkg == lastPackage && now - lastShownAt < DEBOUNCE_MS) return
