@@ -19,9 +19,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppPickerActivity : AppCompatActivity() {
 
@@ -59,6 +63,13 @@ class AppPickerActivity : AppCompatActivity() {
         selectedTimed.addAll(store.blockedPackages - initialPermanent)
         selectedPermanent.addAll(initialPermanent)
         lockedPackages = if (store.veryPermanentEnabled) initialPermanent else emptySet()
+        savedInstanceState?.let { state ->
+            selectedTimed.clear()
+            selectedTimed.addAll(state.getStringArrayList(KEY_TIMED) ?: emptyList())
+            selectedPermanent.clear()
+            selectedPermanent.addAll(state.getStringArrayList(KEY_PERMANENT) ?: emptyList())
+            savePending = state.getBoolean(KEY_SAVE_PENDING, false)
+        }
 
         val root = findViewById<View>(R.id.pickerRoot)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -80,21 +91,21 @@ class AppPickerActivity : AppCompatActivity() {
         val doneButton = findViewById<Button>(R.id.doneButton)
 
         list.layoutManager = LinearLayoutManager(this)
-        Thread {
-            val apps = InstalledApps.loadLaunchableApps(this)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                allApps = apps
-                adapter = PickerAdapter(
-                    apps,
-                    selectedTimed,
-                    selectedPermanent,
-                    lockedPackages
-                ) { showAlwaysNoticeOnce() }
-                list.adapter = adapter
-                filterList(searchInput.text?.toString().orEmpty())
+        lifecycleScope.launch {
+            val apps = withContext(Dispatchers.IO) {
+                InstalledApps.loadLaunchableApps(this@AppPickerActivity)
             }
-        }.start()
+            if (isFinishing || isDestroyed) return@launch
+            allApps = apps
+            adapter = PickerAdapter(
+                apps,
+                selectedTimed,
+                selectedPermanent,
+                lockedPackages
+            ) { showAlwaysNoticeOnce() }
+            list.adapter = adapter
+            filterList(searchInput.text?.toString().orEmpty())
+        }
 
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -112,6 +123,13 @@ class AppPickerActivity : AppCompatActivity() {
                 saveAndFinish()
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(KEY_TIMED, ArrayList(selectedTimed))
+        outState.putStringArrayList(KEY_PERMANENT, ArrayList(selectedPermanent))
+        outState.putBoolean(KEY_SAVE_PENDING, savePending)
     }
 
     private fun saveAndFinish() {
@@ -133,6 +151,12 @@ class AppPickerActivity : AppCompatActivity() {
         val q = rawQuery.trim().lowercase()
         val filtered = if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
         adapter?.updateApps(filtered)
+    }
+
+    private companion object {
+        const val KEY_TIMED = "selected_timed"
+        const val KEY_PERMANENT = "selected_permanent"
+        const val KEY_SAVE_PENDING = "save_pending"
     }
 
     private class PickerAdapter(

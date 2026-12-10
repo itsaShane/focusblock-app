@@ -31,8 +31,10 @@ class BlockMonitorService : AccessibilityService() {
     }
 
     private fun checkForeground(eventPkg: String?, isWindowChangeOnly: Boolean) {
-        if (!store.isBlockingActiveNow()) {
+        val allowancePending = TempUnlockRegistry.hasAny()
+        if (!store.isBlockingActiveNow() && !allowancePending) {
             lastBlockedPackage = null
+            handler.removeCallbacks(expiryCheckRunnable)
             return
         }
 
@@ -42,20 +44,32 @@ class BlockMonitorService : AccessibilityService() {
                     lastBlockedPackage = null
                     BlockActivity.clearDismissed()
                 }
+                scheduleRechecks()
                 return
             }
             if (!isIgnoredSystemPackage(eventPkg)) {
                 if (store.isBlockingActiveFor(eventPkg)) {
                     BlockActivity.clearDismissed()
                     handleBlockedPackage(eventPkg)
-                    return
                 } else {
                     lastBlockedPackage = null
                     BlockActivity.clearDismissed()
+                    // Foreground package is known and allowed: skip the window scan
+                    // unless an unlock allowance may expire in the meantime.
+                    if (allowancePending) {
+                        maybeScanWindows(isWindowChangeOnly)
+                    }
                 }
+                scheduleRechecks()
+                return
             }
         }
 
+        maybeScanWindows(isWindowChangeOnly)
+        scheduleRechecks()
+    }
+
+    private fun maybeScanWindows(isWindowChangeOnly: Boolean) {
         val visibleBlocked = findVisibleBlockedPackage()
         if (visibleBlocked != null) {
             val recentlyDismissed = isWindowChangeOnly &&
@@ -70,7 +84,7 @@ class BlockMonitorService : AccessibilityService() {
     private fun handleBlockedPackage(pkg: String) {
         val remainingMs = store.temporaryAllowanceRemainingMs(pkg)
         if (remainingMs > 0L) {
-            scheduleExpiryRecheck(remainingMs + 100L)
+            scheduleRechecks()
             return
         }
 
@@ -112,9 +126,20 @@ class BlockMonitorService : AccessibilityService() {
         return imePkg != null && pkg == imePkg
     }
 
-    private fun scheduleExpiryRecheck(delayMs: Long) {
+    /**
+     * Re-evaluates the foreground app periodically while blocking is active and
+     * exactly when a temporary unlock allowance expires, so an unlocked app gets
+     * re-blocked even if no window event fires while it stays open.
+     */
+    private fun scheduleRechecks() {
+        val now = System.currentTimeMillis()
+        var delay = if (store.isBlockingActiveNow()) PERIODIC_RECHECK_MS else Long.MAX_VALUE
+        TempUnlockRegistry.soonestExpiryMs()?.let { expiry ->
+            delay = minOf(delay, expiry - now + 100L)
+        }
         handler.removeCallbacks(expiryCheckRunnable)
-        handler.postDelayed(expiryCheckRunnable, delayMs)
+        if (delay == Long.MAX_VALUE) return
+        handler.postDelayed(expiryCheckRunnable, delay.coerceAtLeast(500L))
     }
 
     override fun onInterrupt() {
@@ -130,5 +155,6 @@ class BlockMonitorService : AccessibilityService() {
     private companion object {
         const val BURST_DEBOUNCE_MS = 350L
         const val DISMISS_GRACE_MS = 1000L
+        const val PERIODIC_RECHECK_MS = 30_000L
     }
 }

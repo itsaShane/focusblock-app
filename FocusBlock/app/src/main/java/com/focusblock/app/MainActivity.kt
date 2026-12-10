@@ -5,18 +5,22 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.text.DateFormat
@@ -40,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private val clockTick = object : Runnable {
         override fun run() {
             updateClock()
+            updateFocusPill()
             handler.postDelayed(this, CLOCK_UPDATE_MS)
         }
     }
@@ -59,10 +64,24 @@ class MainActivity : AppCompatActivity() {
         updateSetupBanner()
     }
 
+    private var fallbackMode = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        try {
+            setContentView(R.layout.activity_main)
+            initHome()
+        } catch (t: Throwable) {
+            // A crashing home screen would leave the user without a launcher,
+            // so fall back to a minimal screen that can still reach Settings.
+            Log.e(TAG, "Home screen failed to initialise, showing fallback UI", t)
+            fallbackMode = true
+            installFallbackUi()
+        }
+    }
+
+    private fun initHome() {
         store = ScheduleStore(this)
 
         mainRoot = findViewById(R.id.mainRoot)
@@ -121,7 +140,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        handler.post(clockTick)
+        if (!fallbackMode) handler.post(clockTick)
     }
 
     override fun onStop() {
@@ -131,9 +150,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        updateSetupBanner()
-        updateFocusPill()
-        if (!homePromptShown && !SetupHelper.isDefaultHome(this)) {
+        if (!fallbackMode) {
+            updateSetupBanner()
+            updateFocusPill()
+        }
+        if (!fallbackMode && !homePromptShown && !SetupHelper.isDefaultHome(this)) {
             homePromptShown = true
             AlertDialog.Builder(this)
                 .setTitle(R.string.home_prompt_title)
@@ -235,7 +256,35 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun installFallbackUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.background))
+        }
+        val title = TextView(this).apply {
+            text = getString(R.string.fallback_title)
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+        }
+        val settings = Button(this).apply {
+            text = getString(R.string.settings_button)
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }
+        val drawer = Button(this).apply {
+            text = getString(R.string.all_apps)
+            setOnClickListener { startActivity(Intent(this@MainActivity, AppDrawerActivity::class.java)) }
+        }
+        root.addView(title)
+        root.addView(settings)
+        root.addView(drawer)
+        setContentView(root)
+    }
+
     private companion object {
+        const val TAG = "MainActivity"
         const val CLOCK_UPDATE_MS = 30_000L
         const val SWIPE_MIN_VELOCITY = 1200f
     }

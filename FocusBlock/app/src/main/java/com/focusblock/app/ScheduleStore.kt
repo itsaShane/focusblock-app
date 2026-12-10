@@ -55,8 +55,7 @@ class ScheduleStore(context: Context) {
             return raw.split("\n").filter { it.isNotBlank() }.toSet()
         }
         set(value) {
-            val updated = if (veryPermanentEnabled) blockedPackages + value else value
-            prefs.edit().putString(KEY_BLOCKED, updated.sorted().joinToString("\n")).apply()
+            prefs.edit().putString(KEY_BLOCKED, value.sorted().joinToString("\n")).apply()
         }
 
     val permanentlyBlockedPackages: Set<String>

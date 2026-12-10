@@ -14,8 +14,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppDrawerActivity : AppCompatActivity() {
 
@@ -92,14 +96,14 @@ class AppDrawerActivity : AppCompatActivity() {
 
     private fun loadAppsAsync() {
         val includeSelf = !store.hideSelfFromMenu
-        Thread {
-            val apps = InstalledApps.loadLaunchableApps(this, includeSelf = includeSelf)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                allApps = apps
-                if (::adapter.isInitialized) applyFilter()
+        lifecycleScope.launch {
+            val apps = withContext(Dispatchers.IO) {
+                InstalledApps.loadLaunchableApps(this@AppDrawerActivity, includeSelf = includeSelf)
             }
-        }.start()
+            if (isFinishing || isDestroyed) return@launch
+            allApps = apps
+            if (::adapter.isInitialized) applyFilter()
+        }
     }
 
     private fun applyFilter() {

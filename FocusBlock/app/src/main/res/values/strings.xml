@@ -38,13 +38,13 @@
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
     <string name="very_permanent_mode">Very permanent mode</string>
-    <string name="very_permanent_hint">Blocked apps stay locked with no in-app way to turn this off. Only uninstalling FocusBlock removes it.</string>
-    <string name="very_permanent_warning">Very permanent mode cannot be disabled from inside the app. The only way to remove it is to uninstall FocusBlock. Continue?</string>
-    <string name="very_permanent_locked">Very permanent mode is active. Uninstall the app to remove it.</string>
-    <string name="very_permanent_banner">Very permanent mode active — uninstall FocusBlock to remove.</string>
+    <string name="very_permanent_hint">Blocked apps stay locked with no in-app way to turn this off. Android system settings (clear app data, force stop, revoking the accessibility permission) always remain available.</string>
+    <string name="very_permanent_warning">Very permanent mode locks every blocked app with no in-app off switch. Note that Android itself always lets you remove the lock from system settings: clear FocusBlock\'s app data, force-stop it, or turn off its accessibility service. Uninstalling FocusBlock also removes it. Continue?</string>
+    <string name="very_permanent_locked">Very permanent mode is active. No in-app off switch — use system settings (clear data / force stop / permissions) or uninstall to remove it.</string>
+    <string name="very_permanent_banner">Very permanent mode active — no in-app off switch (system settings still apply).</string>
     <string name="hide_self">Hide FocusBlock from this menu</string>
     <string name="blocked_permanently">Blocked until you unlock with your pattern</string>
-    <string name="blocked_very_permanent">Blocked. Uninstall FocusBlock to remove this.</string>
+    <string name="blocked_very_permanent">Blocked. Very permanent mode has no in-app unlock.</string>
     <string name="day_name_mon">Monday</string>
     <string name="day_name_tue">Tuesday</string>
     <string name="day_name_wed">Wednesday</string>
@@ -83,12 +83,12 @@
     <string name="focus_pill_single_scheduled">Focus active until %1$s • 1 hidden</string>
     <string name="add_apps_to_block">Add apps to block</string>
     <string name="very_permanent_picker_notice">Very permanent mode: you can still add apps as Timed or Always, but existing Always apps are locked in.</string>
-    <string name="very_permanent_app_locked">Already permanently blocked — uninstall FocusBlock to remove.</string>
+    <string name="very_permanent_app_locked">Already permanently blocked in very permanent mode.</string>
     <string name="lock_timed">Timed</string>
     <string name="lock_always">Always</string>
     <string name="picker_mode_hint">Timed: blocked only during your schedule. Always: blocked around the clock — your pattern is needed to open it.</string>
     <string name="always_notice_title">About Always blocking</string>
-    <string name="always_notice_message">Apps marked Always are blocked around the clock, not just during your schedule. Opening one requires drawing your pattern, which unlocks it for one minute. You can remove an app from Always anytime by unticking it here. If you ever turn on Very permanent mode, all blocked apps — Timed included — are locked in as Always, and only uninstalling FocusBlock removes it.</string>
+    <string name="always_notice_message">Apps marked Always are blocked around the clock, not just during your schedule. Opening one requires drawing your pattern, which unlocks it for one minute. You can remove an app from Always anytime by unticking it here. If you ever turn on Very permanent mode, all blocked apps — Timed included — are locked in as Always with no in-app off switch; only uninstalling FocusBlock or using Android system settings (clear data, force stop, revoke the accessibility permission) removes it.</string>
     <string name="pattern_needed_permanent">Set a pattern first to use Always blocking</string>
     <string name="status_permanent_apps_suffix"> • %1$d apps blocked around the clock</string>
     <string name="status_one_permanent_app_suffix"> • 1 app blocked around the clock</string>
@@ -99,4 +99,5 @@
     <string name="change_wallpaper">Change wallpaper</string>
     <string name="set_wallpaper_title">Set wallpaper</string>
     <string name="wallpaper_picker_unavailable">No wallpaper picker available on this device</string>
+    <string name="fallback_title">FocusBlock could not start normally. Use the buttons below.</string>
 </resources>
