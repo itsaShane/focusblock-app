@@ -1,6 +1,5 @@
 package com.focusblock.app
 
-import android.app.WallpaperManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -63,7 +62,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        applyWallpaper()
         setContentView(R.layout.activity_main)
         store = ScheduleStore(this)
 
@@ -133,7 +131,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        applyWallpaper()
         updateSetupBanner()
         updateFocusPill()
         if (!homePromptShown && !SetupHelper.isDefaultHome(this)) {
@@ -162,13 +159,6 @@ class MainActivity : AppCompatActivity() {
             settingsLauncher.launch(Intent(this, UnlockActivity::class.java))
         } else {
             startActivity(Intent(this, SettingsActivity::class.java))
-        }
-    }
-
-    private fun applyWallpaper() {
-        runCatching {
-            val wallpaper = WallpaperManager.getInstance(this).peekDrawable()
-            if (wallpaper != null) window.setBackgroundDrawable(wallpaper)
         }
     }
 
