@@ -1,6 +1,8 @@
 package com.focusblock.app
 
+import android.app.WallpaperManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +25,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Calendar
 import kotlin.math.abs
@@ -62,6 +68,12 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         updateSetupBanner()
+    }
+
+    private val wallpaperPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) applyWallpaper(uri)
     }
 
     private var fallbackMode = false
@@ -186,18 +198,51 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHomeMenu() {
-        val options = arrayOf(getString(R.string.change_wallpaper), getString(R.string.settings_button))
+        val options = arrayOf(
+            getString(R.string.change_wallpaper),
+            getString(R.string.system_wallpaper_picker),
+            getString(R.string.settings_button)
+        )
         AlertDialog.Builder(this)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> openWallpaperPicker()
-                    1 -> openSettings()
+                    1 -> openSystemWallpaperPicker()
+                    2 -> openSettings()
                 }
             }
             .show()
     }
 
     private fun openWallpaperPicker() {
+        runCatching {
+            wallpaperPickerLauncher.launch(arrayOf("image/*"))
+        }.onFailure {
+            Toast.makeText(this, R.string.wallpaper_picker_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun applyWallpaper(uri: Uri) {
+        lifecycleScope.launch {
+            val applied = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = contentResolver.openInputStream(uri) ?: return@runCatching false
+                    input.use {
+                        WallpaperManager.getInstance(this@MainActivity)
+                            .setStream(it, null, true, WallpaperManager.FLAG_SYSTEM)
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            Toast.makeText(
+                this@MainActivity,
+                if (applied) R.string.wallpaper_set_ok else R.string.wallpaper_set_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun openSystemWallpaperPicker() {
         runCatching {
             val intent = Intent(Intent.ACTION_SET_WALLPAPER)
             startActivity(Intent.createChooser(intent, getString(R.string.set_wallpaper_title)))

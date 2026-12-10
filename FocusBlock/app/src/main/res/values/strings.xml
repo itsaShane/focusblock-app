@@ -107,6 +107,9 @@
     <string name="app_drawer_title">Apps</string>
     <string name="all_apps">All apps</string>
     <string name="change_wallpaper">Change wallpaper</string>
+    <string name="system_wallpaper_picker">System wallpaper picker</string>
+    <string name="wallpaper_set_ok">Wallpaper updated</string>
+    <string name="wallpaper_set_failed">Could not set that image as wallpaper</string>
     <string name="set_wallpaper_title">Set wallpaper</string>
     <string name="wallpaper_picker_unavailable">No wallpaper picker available on this device</string>
     <string name="fallback_title">FocusBlock could not start normally. Use the buttons below.</string>
