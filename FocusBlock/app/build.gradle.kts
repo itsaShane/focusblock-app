@@ -14,7 +14,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
     }
 
     signingConfigs {
@@ -67,4 +67,14 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     testImplementation("junit:junit:4.13.2")
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val apkName = "focusblock-${android.defaultConfig.versionName ?: "1.0.0"}.apk"
+        variant.outputs.all { output ->
+            output.outputFileName = apkName
+            true
+        }
+    }
 }
