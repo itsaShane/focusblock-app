@@ -21,4 +21,6 @@ jobs:
 
       - name: Run unit tests and build debug APK
         working-directory: FocusBlock
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug
