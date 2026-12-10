@@ -2,7 +2,7 @@
 
 A simple Android app that blocks chosen social media apps during scheduled times:
 
-- **Hides them from your app menu** — FocusBlock acts as your home launcher and only lists allowed apps, so blocked apps cannot be found by scrolling or searching.
+- **Hides them from your app menu** — FocusBlock acts as your home launcher: a minimalist home screen (wallpaper, clock, date) with a swipe-up app drawer that only lists allowed apps, so blocked apps cannot be found by scrolling or searching.
 - **Blocks them at runtime** — an AccessibilityService watches the foreground app; if a blocked app is opened during an active schedule, a full-screen block screen appears instead.
 - **Schedules** — set a start/end time (overnight windows like 22:00–07:00 work) and pick the days of the week.
 - **Per-app lock modes** — pick each app as **Timed** (blocked only during the schedule window, usable again once it ends) or **Always** (blocked around the clock). Both modes can be mixed freely; a draw-a-pattern passcode (stored only as a salted PBKDF2 hash) is required to open a blocked app early or enter Settings while Always apps are blocked.
@@ -24,7 +24,8 @@ A simple Android app that blocks chosen social media apps during scheduled times
 
 | Component | Role |
 |---|---|
-| `MainActivity` | Home launcher; filters blocked apps out of the grid and search while the schedule is active |
+| `MainActivity` | Minimalist home screen: wallpaper, clock/date, focus status; swipe up or tap **All apps** for the drawer |
+| `AppDrawerActivity` | App menu with search; filters blocked apps out of the grid while blocking is active |
 | `SettingsActivity` | Schedule (times, days) + enable toggle |
 | `AppPickerActivity` | Multi-select list of installed apps; each app is marked Timed or Always |
 | `BlockMonitorService` | AccessibilityService; intercepts foreground launches of blocked apps |

@@ -30,6 +30,12 @@
             </intent-filter>
         </activity>
 
+        <!-- App drawer: swipe up from the home screen to open it -->
+        <activity
+            android:name=".AppDrawerActivity"
+            android:exported="false"
+            android:label="@string/app_drawer_title" />
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false"

@@ -1,53 +1,50 @@
 package com.focusblock.app
 
+import android.app.WallpaperManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
-import android.text.Editable
-import android.text.TextWatcher
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import java.text.DateFormat
+import java.util.Calendar
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: ScheduleStore
-    private lateinit var adapter: AppAdapter
-    private lateinit var searchInput: EditText
+    private lateinit var clockText: TextView
+    private lateinit var dateText: TextView
     private lateinit var focusStatusPill: TextView
     private lateinit var setupBanner: View
     private lateinit var setupBannerMessage: TextView
     private lateinit var setHomeButton: Button
     private lateinit var enableBlockerButton: Button
-
-    private var allApps: List<AppInfo> = emptyList()
-    private var query: String = ""
-    private var pendingApp: AppInfo? = null
+    private lateinit var mainRoot: View
     private var homePromptShown = false
 
-    private val unlockLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == RESULT_OK) {
-            pendingApp?.let {
-                store.allowTemporarily(it.packageName)
-                launch(it)
-            }
-            pendingApp = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val clockTick = object : Runnable {
+        override fun run() {
+            updateClock()
+            handler.postDelayed(this, CLOCK_UPDATE_MS)
         }
     }
+    private lateinit var gestureDetector: GestureDetector
 
     private val settingsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -66,41 +63,46 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        runCatching {
+            val wallpaper = WallpaperManager.getInstance(this).peekDrawable()
+            if (wallpaper != null) window.setBackgroundDrawable(wallpaper)
+        }
         setContentView(R.layout.activity_main)
         store = ScheduleStore(this)
-        savedInstanceState?.getString(KEY_PENDING_APP)?.let { pkg ->
-            pendingApp = AppInfo(pkg, pkg, packageManager.defaultActivityIcon)
-        }
 
-        val root = findViewById<View>(R.id.mainRoot)
-        val horizontalPad = root.paddingLeft
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        mainRoot = findViewById(R.id.mainRoot)
+        ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(horizontalPad, bars.top, horizontalPad, bars.bottom)
+            view.setPadding(0, bars.top, 0, bars.bottom)
             insets
         }
 
-        searchInput = findViewById(R.id.searchInput)
-        val settingsButton = findViewById<View>(R.id.settingsButton)
-        val grid = findViewById<RecyclerView>(R.id.appsGrid)
+        clockText = findViewById(R.id.clockText)
+        dateText = findViewById(R.id.dateText)
         focusStatusPill = findViewById(R.id.focusStatusPill)
         setupBanner = findViewById(R.id.setupBanner)
         setupBannerMessage = findViewById(R.id.setupBannerMessage)
         setHomeButton = findViewById(R.id.setHomeButton)
         enableBlockerButton = findViewById(R.id.enableBlockerButton)
+        val settingsButton = findViewById<ImageButton>(R.id.settingsButton)
+        val drawerHint = findViewById<View>(R.id.drawerHint)
 
-        adapter = AppAdapter { app -> onAppClicked(app) }
-        grid.layoutManager = GridLayoutManager(this, 4)
-        grid.adapter = adapter
-
-        searchInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                query = s?.toString()?.lowercase().orEmpty()
-                applyFilter()
+        gestureDetector = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                    if (vy < -SWIPE_MIN_VELOCITY && abs(vy) > abs(vx)) {
+                        openDrawer()
+                        return true
+                    }
+                    return false
+                }
             }
-            override fun afterTextChanged(s: Editable?) {}
-        })
+        )
+        mainRoot.setOnTouchListener { _, event ->
+            gestureDetector.onTouchEvent(event)
+            true
+        }
 
         settingsButton.setOnClickListener {
             if (!store.veryPermanentEnabled &&
@@ -113,6 +115,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        drawerHint.setOnClickListener { openDrawer() }
+
         setHomeButton.setOnClickListener {
             requestDefaultHome()
         }
@@ -121,22 +125,20 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+    }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (searchInput.text.isNotEmpty()) {
-                    searchInput.setText("")
-                } else if (!SetupHelper.isDefaultHome(this@MainActivity)) {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
+    override fun onStart() {
+        super.onStart()
+        handler.post(clockTick)
+    }
+
+    override fun onStop() {
+        handler.removeCallbacks(clockTick)
+        super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
-        loadAppsAsync()
         updateSetupBanner()
         updateFocusPill()
         if (!homePromptShown && !SetupHelper.isDefaultHome(this)) {
@@ -152,8 +154,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun requestDefaultHome() {
-        homeRoleLauncher.launch(SetupHelper.defaultHomeIntent(this))
+    private fun openDrawer() {
+        startActivity(Intent(this, AppDrawerActivity::class.java))
+        overridePendingTransition(R.anim.drawer_in, 0)
+    }
+
+    private fun updateClock() {
+        val now = Calendar.getInstance()
+        clockText.text = DateFormat.getTimeInstance(DateFormat.SHORT).format(now.time)
+        dateText.text = DateFormat.getDateInstance(DateFormat.FULL).format(now.time)
     }
 
     private fun updateFocusPill() {
@@ -173,6 +182,10 @@ class MainActivity : AppCompatActivity() {
                 else getString(R.string.focus_pill_scheduled, store.endTimeLabel(), blockedCount)
             }
         }
+    }
+
+    private fun requestDefaultHome() {
+        homeRoleLauncher.launch(SetupHelper.defaultHomeIntent(this))
     }
 
     private fun updateSetupBanner() {
@@ -198,57 +211,8 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        pendingApp?.let { outState.putString(KEY_PENDING_APP, it.packageName) }
-    }
-
-    private fun loadAppsAsync() {
-        val includeSelf = !store.hideSelfFromMenu
-        Thread {
-            val apps = InstalledApps.loadLaunchableApps(this, includeSelf = includeSelf)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                allApps = apps
-                if (::adapter.isInitialized) applyFilter()
-            }
-        }.start()
-    }
-
-    private fun applyFilter() {
-        val visible = allApps.filter { app ->
-            val hidden = store.isBlockingActiveFor(app.packageName)
-            val matches = query.isEmpty() || app.label.lowercase().contains(query)
-            !hidden && matches
-        }
-        adapter.submitList(visible)
-    }
-
-    private fun onAppClicked(app: AppInfo) {
-        if (store.isBlockingActiveFor(app.packageName)) {
-            if (store.veryPermanentEnabled) {
-                Toast.makeText(this, R.string.very_permanent_locked, Toast.LENGTH_LONG).show()
-            } else if (store.hasPattern) {
-                pendingApp = app
-                unlockLauncher.launch(Intent(this, UnlockActivity::class.java))
-            } else {
-                Toast.makeText(this, getString(R.string.blocked_now_toast, app.label), Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
-        launch(app)
-    }
-
     private companion object {
-        const val KEY_PENDING_APP = "pending_app"
-    }
-
-    private fun launch(app: AppInfo) {
-        val intent = InstalledApps.launchIntent(packageManager, app.packageName)
-        if (intent != null) {
-            startActivity(intent)
-        } else {
-            Toast.makeText(this, app.label, Toast.LENGTH_SHORT).show()
-        }
+        const val CLOCK_UPDATE_MS = 30_000L
+        const val SWIPE_MIN_VELOCITY = 1200f
     }
 }
