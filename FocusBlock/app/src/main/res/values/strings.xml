@@ -82,7 +82,7 @@
     <string name="focus_pill_single_permanent">Focus active • 1 app hidden</string>
     <string name="focus_pill_single_scheduled">Focus active until %1$s • 1 hidden</string>
     <string name="add_apps_to_block">Add apps to block</string>
-    <string name="very_permanent_picker_notice">Very permanent mode: you can add more apps, but already-blocked apps cannot be removed.</string>
+    <string name="very_permanent_picker_notice">Very permanent mode: you can still add apps as Timed or Always, but existing Always apps are locked in.</string>
     <string name="very_permanent_app_locked">Already permanently blocked — uninstall FocusBlock to remove.</string>
     <string name="lock_timed">Timed</string>
     <string name="lock_always">Always</string>

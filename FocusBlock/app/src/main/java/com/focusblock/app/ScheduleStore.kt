@@ -61,13 +61,17 @@ class ScheduleStore(context: Context) {
         get() {
             val stored = prefs.getString(KEY_PERMANENT_PACKAGES, null)
                 ?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
-            return if (veryPermanentEnabled) blockedPackages else stored intersect blockedPackages
+            return stored intersect blockedPackages
         }
 
     fun setAppLocks(timedPackages: Set<String>, permanentPackages: Set<String>) {
         val all = timedPackages + permanentPackages
         val updatedAll = if (veryPermanentEnabled) blockedPackages + all else all
-        val updatedPermanent = if (veryPermanentEnabled) updatedAll else permanentPackages
+        val updatedPermanent = if (veryPermanentEnabled) {
+            permanentlyBlockedPackages + permanentPackages
+        } else {
+            permanentPackages
+        }
         prefs.edit()
             .putString(KEY_BLOCKED, updatedAll.sorted().joinToString("\n"))
             .putString(KEY_PERMANENT_PACKAGES, updatedPermanent.sorted().joinToString("\n"))

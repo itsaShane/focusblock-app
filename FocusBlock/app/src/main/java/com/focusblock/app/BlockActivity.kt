@@ -90,10 +90,13 @@ class BlockActivity : AppCompatActivity() {
             getString(R.string.blocked_message, appName)
 
         val untilView = findViewById<TextView>(R.id.blockUntil)
-        when {
-            store.veryPermanentEnabled -> untilView.text = getString(R.string.blocked_very_permanent)
-            store.isPermanentlyBlocked(pkg) -> untilView.text = getString(R.string.blocked_permanently)
-            else -> untilView.text = getString(R.string.blocked_until, store.endTimeLabel())
+        if (store.isPermanentlyBlocked(pkg)) {
+            untilView.text = getString(
+                if (store.veryPermanentEnabled) R.string.blocked_very_permanent
+                else R.string.blocked_permanently
+            )
+        } else {
+            untilView.text = getString(R.string.blocked_until, store.endTimeLabel())
         }
 
         val homeButton = findViewById<Button>(R.id.homeButton)

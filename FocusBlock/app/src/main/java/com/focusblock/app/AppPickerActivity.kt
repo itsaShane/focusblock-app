@@ -57,7 +57,7 @@ class AppPickerActivity : AppCompatActivity() {
         val initialPermanent = store.permanentlyBlockedPackages
         selectedTimed.addAll(store.blockedPackages - initialPermanent)
         selectedPermanent.addAll(initialPermanent)
-        lockedPackages = if (store.veryPermanentEnabled) store.blockedPackages else emptySet()
+        lockedPackages = if (store.veryPermanentEnabled) initialPermanent else emptySet()
 
         val root = findViewById<View>(R.id.pickerRoot)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -88,8 +88,7 @@ class AppPickerActivity : AppCompatActivity() {
                     apps,
                     selectedTimed,
                     selectedPermanent,
-                    lockedPackages,
-                    store.veryPermanentEnabled
+                    lockedPackages
                 )
                 list.adapter = adapter
                 filterList(searchInput.text?.toString().orEmpty())
@@ -129,8 +128,7 @@ class AppPickerActivity : AppCompatActivity() {
         private var apps: List<AppInfo>,
         private val timed: MutableSet<String>,
         private val permanent: MutableSet<String>,
-        private val locked: Set<String>,
-        private val veryPermanent: Boolean
+        private val locked: Set<String>
     ) : RecyclerView.Adapter<PickerAdapter.Holder>() {
 
         fun updateApps(newApps: List<AppInfo>) {
@@ -166,7 +164,7 @@ class AppPickerActivity : AppCompatActivity() {
                 permCheck.setOnCheckedChangeListener(null)
                 timedCheck.isChecked = timed.contains(pkg)
                 permCheck.isChecked = isLocked || permanent.contains(pkg)
-                timedCheck.isEnabled = !isLocked && !veryPermanent
+                timedCheck.isEnabled = !isLocked
                 permCheck.isEnabled = !isLocked
                 itemView.alpha = if (isLocked) 0.65f else 1.0f
 
@@ -191,14 +189,14 @@ class AppPickerActivity : AppCompatActivity() {
                 }
 
                 itemView.setOnClickListener {
-                    when {
-                        isLocked -> Toast.makeText(
+                    if (isLocked) {
+                        Toast.makeText(
                             itemView.context,
                             R.string.very_permanent_app_locked,
                             Toast.LENGTH_SHORT
                         ).show()
-                        veryPermanent -> permCheck.isChecked = !permCheck.isChecked
-                        else -> timedCheck.isChecked = !timedCheck.isChecked
+                    } else {
+                        timedCheck.isChecked = !timedCheck.isChecked
                     }
                 }
             }
