@@ -54,4 +54,7 @@
     <string name="day_name_fri">Friday</string>
     <string name="day_name_sat">Saturday</string>
     <string name="day_name_sun">Sunday</string>
+    <string name="home_prompt_title">Set FocusBlock as your Home app</string>
+    <string name="home_prompt_message">Blocking only hides apps from FocusBlock's own menu. To make the home button return here and keep blocked apps out of your regular app drawer, set FocusBlock as your default Home app.</string>
+    <string name="home_prompt_button">Set as Home app</string>
 </resources>

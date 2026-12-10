@@ -13,7 +13,7 @@ A simple Android app that blocks chosen social media apps during scheduled times
 
 1. Open the `FocusBlock` folder in **Android Studio** (it will generate the Gradle wrapper on first sync; if not, run `gradle wrapper` once).
 2. Build and install on a device (minSdk 24 / Android 7.0+).
-3. When prompted, **set FocusBlock as your default Home app** (or long-press the home screen → Home app).
+3. When prompted in the app (or via long-press home screen → Home app → **Always**), **set FocusBlock as your default Home app**. This is what makes the home button land in FocusBlock and keeps blocked apps out of your stock app drawer; the accessibility service handles OS-level blocking either way.
 4. Open FocusBlock → Settings:
    - enable blocking,
    - set the time window and days,

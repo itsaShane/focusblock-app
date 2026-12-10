@@ -1,7 +1,10 @@
 package com.focusblock.app
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
+import androidx.appcompat.app.AlertDialog
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.Button
@@ -76,9 +79,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var homePromptShown = false
+
     override fun onResume() {
         super.onResume()
         loadAppsAsync()
+        if (!homePromptShown && !isDefaultHome()) {
+            homePromptShown = true
+            AlertDialog.Builder(this)
+                .setTitle(R.string.home_prompt_title)
+                .setMessage(R.string.home_prompt_message)
+                .setPositiveButton(R.string.home_prompt_button) { _, _ ->
+                    startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun isDefaultHome(): Boolean {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val info = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return info?.activityInfo?.packageName == packageName
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
