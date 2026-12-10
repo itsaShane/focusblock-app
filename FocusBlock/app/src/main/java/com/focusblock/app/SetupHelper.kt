@@ -48,6 +48,23 @@ object SetupHelper {
             .distinct()
     }
 
+    /** Package currently holding the system Home role, if resolvable. */
+    fun currentDefaultHomePackage(context: Context): String? {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val info = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return info?.activityInfo?.packageName
+    }
+
+    /**
+     * Best guess for the user's normal launcher: the current default home when
+     * it is not FocusBlock, otherwise the only other home app on the device.
+     */
+    fun suggestedNormalLauncher(context: Context): String? {
+        val current = currentDefaultHomePackage(context)
+        if (current != null && current != context.packageName) return current
+        return otherHomeHolders(context).singleOrNull()
+    }
+
     fun isAccessibilityServiceEnabled(context: Context): Boolean {        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         val expectedComponent = ComponentName(context, BlockMonitorService::class.java)
         val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)

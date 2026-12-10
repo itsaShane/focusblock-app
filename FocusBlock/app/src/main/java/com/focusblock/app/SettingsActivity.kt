@@ -165,7 +165,11 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         redirectSwitch.setOnCheckedChangeListener { _, checked ->
-            if (!updatingUi) store.redirectEnabled = checked
+            if (updatingUi) return@setOnCheckedChangeListener
+            store.redirectEnabled = checked
+            if (checked && store.normalLauncherPackage == null) {
+                showLauncherPicker()
+            }
         }
 
         changeLauncherButton.setOnClickListener { showLauncherPicker() }
@@ -194,6 +198,11 @@ class SettingsActivity : AppCompatActivity() {
         enableSwitch.isChecked = store.enabled
         veryPermanentSwitch.isChecked = store.veryPermanentEnabled
         hideSelfSwitch.isChecked = store.hideSelfFromMenu
+        if (store.normalLauncherPackage == null) {
+            SetupHelper.suggestedNormalLauncher(this)?.let {
+                store.normalLauncherPackage = it
+            }
+        }
         redirectSwitch.isChecked = store.redirectEnabled
         val isHome = SetupHelper.isDefaultHome(this)
         redirectSwitch.isEnabled = isHome

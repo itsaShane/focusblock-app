@@ -81,11 +81,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var fallbackMode = false
+    private var redirecting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         store = ScheduleStore(this)
+        rememberNormalLauncher()
         if (redirectToNormalLauncher()) return
         try {
             setContentView(R.layout.activity_main)
@@ -292,13 +294,15 @@ class MainActivity : AppCompatActivity() {
         homeRoleLauncher.launch(SetupHelper.defaultHomeIntent(this))
     }
 
-    /** Snapshot the current default home app so it can be used as the normal launcher. */
+    /**
+     * Remember the user's normal launcher. Works both before the role is
+     * granted (current default home) and after (the only other home app), so the
+     * handoff is not silently disabled by an empty setting.
+     */
     private fun rememberNormalLauncher() {
         if (store.normalLauncherPackage != null) return
-        if (!SetupHelper.isDefaultHome(this)) {
-            SetupHelper.otherHomeHolders(this).firstOrNull()?.let {
-                store.normalLauncherPackage = it
-            }
+        SetupHelper.suggestedNormalLauncher(this)?.let {
+            store.normalLauncherPackage = it
         }
     }
 
@@ -308,6 +312,7 @@ class MainActivity : AppCompatActivity() {
      * is a transparent delegation: no UI is drawn before finish().
      */
     private fun redirectToNormalLauncher(): Boolean {
+        if (redirecting) return false
         val target = store.normalLauncherPackage ?: return false
         if (!store.redirectEnabled) return false
         if (target == packageName) return false
@@ -319,7 +324,9 @@ class MainActivity : AppCompatActivity() {
             return false
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        redirecting = true
         runCatching { startActivity(intent) }.onFailure {
+            redirecting = false
             store.normalLauncherPackage = null
             return false
         }
