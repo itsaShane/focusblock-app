@@ -10,54 +10,55 @@ import android.view.accessibility.AccessibilityWindowInfo
 
 class BlockMonitorService : AccessibilityService() {
 
-    private val store by lazy { ScheduleStore(this) }
+    val store by lazy { ScheduleStore(this) }
     private val handler = Handler(Looper.getMainLooper())
+    private val overlay by lazy { BlockOverlay(this) }
+    private val foregroundSource = AccessibilityForegroundSource(this)
     private var lastBlockedPackage: String? = null
     private var lastShownAt: Long = 0L
-    private val expiryCheckRunnable = Runnable { checkForeground(null, isWindowChangeOnly = true) }
+    private val expiryCheckRunnable = Runnable { checkForeground(null, windowScanNeeded = true) }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        val type = event.eventType
-        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            type != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) return
-
-        val pkg = if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            event.packageName?.toString()
-        } else {
-            null
-        }
-        checkForeground(pkg, isWindowChangeOnly = (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        foregroundSource.setListener { pkg, windowScanNeeded -> checkForeground(pkg, windowScanNeeded) }
     }
 
-    private fun checkForeground(eventPkg: String?, isWindowChangeOnly: Boolean) {
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        foregroundSource.onEvent(event)
+    }
+
+    private fun checkForeground(eventPkg: String?, windowScanNeeded: Boolean) {
         val allowancePending = TempUnlockRegistry.hasAny()
         if (!store.isBlockingActiveNow() && !allowancePending) {
             lastBlockedPackage = null
             handler.removeCallbacks(expiryCheckRunnable)
+            if (BlockUiState.isVisible) overlay.dismiss()
             return
         }
 
         if (eventPkg != null) {
             if (eventPkg == packageName) {
-                if (!BlockActivity.isVisible) {
+                if (!BlockUiState.isVisible) {
                     lastBlockedPackage = null
-                    BlockActivity.clearDismissed()
+                    BlockUiState.clearDismissed()
                 }
                 scheduleRechecks()
                 return
             }
             if (!isIgnoredSystemPackage(eventPkg)) {
                 if (store.isBlockingActiveFor(eventPkg)) {
-                    BlockActivity.clearDismissed()
+                    BlockUiState.clearDismissed()
                     handleBlockedPackage(eventPkg)
                 } else {
                     lastBlockedPackage = null
-                    BlockActivity.clearDismissed()
+                    BlockUiState.clearDismissed()
+                    if (BlockUiState.isVisible && BlockUiState.activePackage != eventPkg) {
+                        overlay.dismiss()
+                    }
                     // Foreground package is known and allowed: skip the window scan
                     // unless an unlock allowance may expire in the meantime.
                     if (allowancePending) {
-                        maybeScanWindows(isWindowChangeOnly)
+                        maybeScanWindows(windowScanNeeded)
                     }
                 }
                 scheduleRechecks()
@@ -65,16 +66,16 @@ class BlockMonitorService : AccessibilityService() {
             }
         }
 
-        maybeScanWindows(isWindowChangeOnly)
+        maybeScanWindows(windowScanNeeded)
         scheduleRechecks()
     }
 
-    private fun maybeScanWindows(isWindowChangeOnly: Boolean) {
+    private fun maybeScanWindows(windowScanNeeded: Boolean) {
         val visibleBlocked = findVisibleBlockedPackage()
         if (visibleBlocked != null) {
-            val recentlyDismissed = isWindowChangeOnly &&
-                visibleBlocked == BlockActivity.lastDismissedPackage &&
-                System.currentTimeMillis() - BlockActivity.lastDismissedAt < DISMISS_GRACE_MS
+            val recentlyDismissed = windowScanNeeded &&
+                visibleBlocked == BlockUiState.lastDismissedPackage &&
+                System.currentTimeMillis() - BlockUiState.lastDismissedAt < DISMISS_GRACE_MS
             if (!recentlyDismissed) {
                 handleBlockedPackage(visibleBlocked)
             }
@@ -88,7 +89,7 @@ class BlockMonitorService : AccessibilityService() {
             return
         }
 
-        if (BlockActivity.isVisible && BlockActivity.activePackage == pkg) return
+        if (BlockUiState.isVisible && BlockUiState.activePackage == pkg) return
 
         val now = System.currentTimeMillis()
         if (pkg == lastBlockedPackage && now - lastShownAt < BURST_DEBOUNCE_MS) return
@@ -96,11 +97,19 @@ class BlockMonitorService : AccessibilityService() {
         lastBlockedPackage = pkg
         lastShownAt = now
 
-        val intent = Intent(this, BlockActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            putExtra(BlockActivity.EXTRA_PACKAGE, pkg)
+        val shownAsOverlay = try {
+            overlay.show(pkg)
+            true
+        } catch (t: Throwable) {
+            false
         }
-        startActivity(intent)
+        if (!shownAsOverlay) {
+            val intent = Intent(this, BlockActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra(BlockActivity.EXTRA_PACKAGE, pkg)
+            }
+            startActivity(intent)
+        }
     }
 
     private fun findVisibleBlockedPackage(): String? {
@@ -149,6 +158,7 @@ class BlockMonitorService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(expiryCheckRunnable)
+        overlay.dismiss()
         super.onDestroy()
     }
 

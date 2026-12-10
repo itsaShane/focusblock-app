@@ -80,7 +80,7 @@ class BlockActivity : AppCompatActivity() {
 
     private fun updateUi(pkg: String) {
         blockedPackage = pkg
-        activePackage = pkg
+        BlockUiState.activePackage = pkg
         val appName = runCatching {
             val info = packageManager.getApplicationInfo(pkg, 0)
             packageManager.getApplicationLabel(info).toString()
@@ -115,8 +115,8 @@ class BlockActivity : AppCompatActivity() {
     }
 
     private fun goHome() {
-        lastDismissedPackage = blockedPackage
-        lastDismissedAt = System.currentTimeMillis()
+        BlockUiState.lastDismissedPackage = blockedPackage
+        BlockUiState.lastDismissedAt = System.currentTimeMillis()
         val home = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_HOME)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -126,8 +126,8 @@ class BlockActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        isVisible = true
-        activePackage = blockedPackage
+        BlockUiState.isVisible = true
+        BlockUiState.activePackage = blockedPackage
         handler.postDelayed(unblockCheck, CHECK_INTERVAL_MS)
     }
 
@@ -140,9 +140,9 @@ class BlockActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        isVisible = false
-        if (activePackage == blockedPackage) {
-            activePackage = null
+        BlockUiState.isVisible = false
+        if (BlockUiState.activePackage == blockedPackage) {
+            BlockUiState.activePackage = null
         }
         handler.removeCallbacks(unblockCheck)
     }
@@ -150,22 +150,5 @@ class BlockActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PACKAGE = "extra_package"
         private const val CHECK_INTERVAL_MS = 30_000L
-
-        @Volatile
-        var isVisible: Boolean = false
-
-        @Volatile
-        var activePackage: String? = null
-
-        @Volatile
-        var lastDismissedPackage: String? = null
-
-        @Volatile
-        var lastDismissedAt: Long = 0L
-
-        fun clearDismissed() {
-            lastDismissedPackage = null
-            lastDismissedAt = 0L
-        }
     }
 }

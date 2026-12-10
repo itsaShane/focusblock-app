@@ -51,5 +51,34 @@ object BlockPolicy {
     fun isAnyBlockingActive(state: BlockState, at: ZonedDateTime): Boolean =
         state.alwaysPackages.isNotEmpty() || isActiveAt(state, at)
 
+    fun activeWindowAt(state: BlockState, at: ZonedDateTime): BlockWindow? =
+        state.windows.firstOrNull { isWindowActive(it, at) }
+
+    /**
+     * Earliest instant after [at] at which the active/inactive state actually
+     * flips, scanning the next 8 days of window boundaries. Null when disabled
+     * or no windows exist.
+     */
+    fun nextTransitionAt(state: BlockState, at: ZonedDateTime): ZonedDateTime? {
+        if (!state.enabled || state.windows.isEmpty()) return null
+        var best: ZonedDateTime? = null
+        for (offset in 0..8L) {
+            val date = at.toLocalDate().plusDays(offset)
+            for (w in state.windows) {
+                for (minutes in setOf(w.startMinutes, w.endMinutes)) {
+                    if (minutes >= 24 * 60) continue
+                    val candidate = ZonedDateTime.of(date.atTime(minutes / 60, minutes % 60), at.zone)
+                    if (!candidate.isAfter(at)) continue
+                    val before = isActiveAt(state, candidate.minusMinutes(1))
+                    val after = isActiveAt(state, candidate)
+                    if (before != after && (best == null || candidate.isBefore(best))) {
+                        best = candidate
+                    }
+                }
+            }
+        }
+        return best
+    }
+
     private fun dayNumber(dayOfWeek: DayOfWeek): Int = dayOfWeek.value
 }

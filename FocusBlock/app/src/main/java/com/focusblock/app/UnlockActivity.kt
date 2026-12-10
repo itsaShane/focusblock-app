@@ -1,5 +1,6 @@
 package com.focusblock.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -39,7 +40,18 @@ class UnlockActivity : AppCompatActivity() {
 
         patternView.onPatternComplete = { pattern ->
             if (store.verifyPattern(pattern)) {
-                setResult(RESULT_OK)
+                val target = intent.getStringExtra(EXTRA_TARGET_PACKAGE)
+                if (target != null) {
+                    // Launched from the block overlay: grant the allowance here and
+                    // open the app from this activity (a foreground context).
+                    store.allowTemporarily(target)
+                    InstalledApps.launchIntent(packageManager, target)?.let { launch ->
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launch)
+                    }
+                } else {
+                    setResult(RESULT_OK)
+                }
                 finish()
             } else {
                 message.setText(R.string.wrong_pattern)
@@ -47,5 +59,9 @@ class UnlockActivity : AppCompatActivity() {
                 patternView.clearWithDelay(600)
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_TARGET_PACKAGE = "extra_target_package"
     }
 }
