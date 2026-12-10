@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -89,7 +90,7 @@ class AppPickerActivity : AppCompatActivity() {
                     selectedTimed,
                     selectedPermanent,
                     lockedPackages
-                )
+                ) { showAlwaysNoticeOnce() }
                 list.adapter = adapter
                 filterList(searchInput.text?.toString().orEmpty())
             }
@@ -118,6 +119,16 @@ class AppPickerActivity : AppCompatActivity() {
         finish()
     }
 
+    private fun showAlwaysNoticeOnce() {
+        if (store.alwaysModeExplained) return
+        store.alwaysModeExplained = true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.always_notice_title)
+            .setMessage(R.string.always_notice_message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun filterList(rawQuery: String) {
         val q = rawQuery.trim().lowercase()
         val filtered = if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
@@ -128,7 +139,8 @@ class AppPickerActivity : AppCompatActivity() {
         private var apps: List<AppInfo>,
         private val timed: MutableSet<String>,
         private val permanent: MutableSet<String>,
-        private val locked: Set<String>
+        private val locked: Set<String>,
+        private val onAlwaysSelected: () -> Unit
     ) : RecyclerView.Adapter<PickerAdapter.Holder>() {
 
         fun updateApps(newApps: List<AppInfo>) {
@@ -183,6 +195,7 @@ class AppPickerActivity : AppCompatActivity() {
                         permanent.add(pkg)
                         timed.remove(pkg)
                         timedCheck.isChecked = false
+                        onAlwaysSelected()
                     } else {
                         permanent.remove(pkg)
                     }

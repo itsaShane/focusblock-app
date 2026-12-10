@@ -131,6 +131,10 @@ class ScheduleStore(context: Context) {
         get() = prefs.getBoolean(KEY_HIDE_SELF, true)
         set(value) = prefs.edit().putBoolean(KEY_HIDE_SELF, value).apply()
 
+    var alwaysModeExplained: Boolean
+        get() = prefs.getBoolean(KEY_ALWAYS_EXPLAINED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ALWAYS_EXPLAINED, value).apply()
+
     var themeMode: Int
         get() = prefs.getInt(KEY_THEME_MODE, THEME_SYSTEM)
         set(value) = prefs.edit().putInt(KEY_THEME_MODE, value).apply()
@@ -225,6 +229,7 @@ class ScheduleStore(context: Context) {
         private const val KEY_MIGRATED = "lock_modes_migrated"
         private const val KEY_VERY_PERMANENT = "very_permanent_enabled"
         private const val KEY_HIDE_SELF = "hide_self_from_menu"
+        private const val KEY_ALWAYS_EXPLAINED = "always_mode_explained"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SALT = "pattern_salt"
         private const val KEY_PATTERN_HASH = "pattern_hash"

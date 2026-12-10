@@ -86,7 +86,9 @@
     <string name="very_permanent_app_locked">Already permanently blocked — uninstall FocusBlock to remove.</string>
     <string name="lock_timed">Timed</string>
     <string name="lock_always">Always</string>
-    <string name="picker_mode_hint">Timed apps are blocked only during your schedule; Always apps are blocked around the clock.</string>
+    <string name="picker_mode_hint">Timed: blocked only during your schedule. Always: blocked around the clock — your pattern is needed to open it.</string>
+    <string name="always_notice_title">About Always blocking</string>
+    <string name="always_notice_message">Apps marked Always are blocked around the clock, not just during your schedule. Opening one requires drawing your pattern, which unlocks it for one minute. You can remove an app from Always anytime by unticking it here. If you ever turn on Very permanent mode, all blocked apps — Timed included — are locked in as Always, and only uninstalling FocusBlock removes it.</string>
     <string name="pattern_needed_permanent">Set a pattern first to use Always blocking</string>
     <string name="status_permanent_apps_suffix"> • %1$d apps blocked around the clock</string>
     <string name="status_one_permanent_app_suffix"> • 1 app blocked around the clock</string>
