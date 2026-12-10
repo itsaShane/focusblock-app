@@ -4,7 +4,7 @@
 FocusBlock
 
 ## Short description (80 chars)
-Block distracting apps during your focus hours. No account, no subscription.
+Block distracting apps during your focus hours. Free, no ads, no account.
 
 ## Full description
 FocusBlock is a simple app blocker for your workday.
@@ -22,7 +22,9 @@ FocusBlock is a simple app blocker for your workday.
 Privacy: FocusBlock has no network permission, no account, and no analytics.
 Nothing ever leaves your device. All settings stay in local storage.
 
-Pricing: one-time purchase, no subscription.
+Pricing: free and open source (GPL-3.0). No ads, no tracking, no account, no
+in-app purchases. If you want to support development, use the donation link on
+the project page.
 
 ## Category
 Productivity

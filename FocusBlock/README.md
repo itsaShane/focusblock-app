@@ -1,6 +1,6 @@
 # FocusBlock
 
-A simple Android app that blocks chosen apps during your focus hours — no account, no subscription, no network permission.
+A simple, free Android app that blocks chosen apps during your focus hours — open source (GPL-3.0), no account, no ads, no network permission.
 
 - **Hides them from your app menu** — FocusBlock can act as your home launcher: a minimalist home screen (wallpaper, clock, date) with a swipe-up app drawer that only lists allowed apps, so blocked apps cannot be found by scrolling or searching.
 - **Blocks them at runtime** — an AccessibilityService watches the foreground app; if a blocked app is opened during an active window, a full-screen block screen is drawn instantly as an accessibility overlay (the blocked app never gets a visible frame).
@@ -61,6 +61,7 @@ No `INTERNET` permission, no analytics, no third-party SDKs, `allowBackup=false`
 
 ## Distribution notes
 
+- Free everywhere: Google Play, GitHub Releases, F-Droid. No billing, no ads; optional donations via the project page.
 - Store listing, privacy policy, and Play Console declaration notes live in [docs/](docs/).
 - Play requires targetSdk ≥ 36 (set) and will review the Accessibility API and `QUERY_ALL_PACKAGES` declarations; the code isolates foreground detection behind `ForegroundSource` so a UsageStats-based implementation can replace the accessibility one if the declaration is rejected.
 - The project is licensed under GPL-3.0 (see [LICENSE](LICENSE)); change it before publishing if you prefer a different license.

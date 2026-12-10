@@ -33,10 +33,10 @@ settings, a blocked app being intercepted by the block screen.
 - targetSdk 36 (Play requires >= 36 for new apps and updates since
   2026-08-31).
 
-## Monetization (decision pending)
-- Recommended shape: free download + one-time in-app purchase ("Pro unlock")
-  via Play Billing. Note this adds the BILLING permission and INTERNET
-  permission, which ends the "no network permission" claim — adjust the
-  listing and privacy policy accordingly if chosen.
-- Alternative that keeps the no-network claim: sell/distribute outside Play
-  (direct APK, F-Droid) and keep the app free.
+## Monetization
+- Decision: **free, no billing**. The app contains no Play Billing code and no
+  `INTERNET` permission, which keeps the "nothing leaves your device" claim
+  true end to end.
+- Optional: link to an external donation page (GitHub Sponsors / Ko-fi) from
+  the listing. Allowed by Play policy since there is no digital content to
+  unlock.
