@@ -5,8 +5,8 @@ A simple Android app that blocks chosen social media apps during scheduled times
 - **Hides them from your app menu** — FocusBlock acts as your home launcher and only lists allowed apps, so blocked apps cannot be found by scrolling or searching.
 - **Blocks them at runtime** — an AccessibilityService watches the foreground app; if a blocked app is opened during an active schedule, a full-screen block screen appears instead.
 - **Schedules** — set a start/end time (overnight windows like 22:00–07:00 work) and pick the days of the week.
-- **Permanent mode** — blocked apps stay blocked around the clock; a draw-a-pattern passcode (stored only as a salted SHA-256 hash) is required to open a blocked app or enter Settings.
-- **Very permanent mode** — the strictest lock: after pattern setup and a confirmation dialog, blocking cannot be disabled from anywhere inside the app. The only way to remove it is to **uninstall FocusBlock**.
+- **Per-app lock modes** — pick each app as **Timed** (blocked only during the schedule window, usable again once it ends) or **Always** (blocked around the clock). Both modes can be mixed freely; a draw-a-pattern passcode (stored only as a salted PBKDF2 hash) is required to open a blocked app early or enter Settings while Always apps are blocked.
+- **Very permanent mode** — the strictest lock: after pattern setup and a confirmation dialog, every blocked app is forced to Always, and blocking cannot be disabled from anywhere inside the app. The only way to remove it is to **uninstall FocusBlock**.
 - **Hide FocusBlock** — optional toggle (on by default) that keeps FocusBlock itself out of the launcher grid.
 
 ## Setup
@@ -17,7 +17,7 @@ A simple Android app that blocks chosen social media apps during scheduled times
 4. Open FocusBlock → Settings:
    - enable blocking,
    - set the time window and days,
-   - tap **Choose apps to block** and tick the social media apps,
+   - tap **Choose apps to block** and tick each social media app as **Timed** (schedule only) or **Always** (around the clock),
    - tap **Open accessibility settings** and enable the **FocusBlock** service.
 
 ## How it works
@@ -26,10 +26,10 @@ A simple Android app that blocks chosen social media apps during scheduled times
 |---|---|
 | `MainActivity` | Home launcher; filters blocked apps out of the grid and search while the schedule is active |
 | `SettingsActivity` | Schedule (times, days) + enable toggle |
-| `AppPickerActivity` | Multi-select list of installed apps to block |
+| `AppPickerActivity` | Multi-select list of installed apps; each app is marked Timed or Always |
 | `BlockMonitorService` | AccessibilityService; intercepts foreground launches of blocked apps |
 | `BlockActivity` | Full-screen "App blocked" screen, auto-dismisses when the schedule ends |
-| `ScheduleStore` | SharedPreferences-backed schedule, pattern hash, and lock-mode state |
+| `ScheduleStore` | SharedPreferences-backed schedule, per-app lock modes, pattern hash, and lock-mode state |
 | `PatternLockView` | Custom 3x3 draw-a-pattern view used for setup and unlock |
 | `PatternSetupActivity` / `UnlockActivity` | Pattern entry screens (setup asks twice; unlock verifies against the hash) |
 

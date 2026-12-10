@@ -1,0 +1,63 @@
+package com.focusblock.app
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+
+object SetupHelper {
+
+    fun isDefaultHome(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(RoleManager::class.java)
+            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                return roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+            }
+        }
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val info = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return info?.activityInfo?.packageName == context.packageName
+    }
+
+    fun defaultHomeIntent(context: Context): Intent {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(RoleManager::class.java)
+            if (roleManager != null &&
+                roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+            ) {
+                return roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+            }
+        }
+        return Intent(Settings.ACTION_HOME_SETTINGS)
+    }
+
+    fun isAccessibilityServiceEnabled(context: Context): Boolean {
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        val expectedComponent = ComponentName(context, BlockMonitorService::class.java)
+        val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        if (enabledServices != null) {
+            val found = enabledServices.any { info ->
+                val serviceInfo = info.resolveInfo?.serviceInfo ?: return@any false
+                serviceInfo.packageName == expectedComponent.packageName &&
+                    serviceInfo.name == expectedComponent.className
+            }
+            if (found) return true
+        }
+        val setting = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val flattened = expectedComponent.flattenToString()
+        val shortFlattened = expectedComponent.flattenToShortString()
+        return setting.split(':').any { entry ->
+            entry.equals(flattened, ignoreCase = true) ||
+                entry.equals(shortFlattened, ignoreCase = true)
+        }
+    }
+}

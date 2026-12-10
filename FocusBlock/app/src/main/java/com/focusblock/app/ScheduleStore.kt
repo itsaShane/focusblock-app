@@ -1,6 +1,7 @@
 package com.focusblock.app
 
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
 import java.security.SecureRandom
 import java.util.Calendar
 import javax.crypto.SecretKeyFactory
@@ -9,6 +10,23 @@ import javax.crypto.spec.PBEKeySpec
 class ScheduleStore(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    init {
+        migrateLegacyPermanentMode()
+    }
+
+    private fun migrateLegacyPermanentMode() {
+        if (prefs.getBoolean(KEY_MIGRATED, false)) return
+        val legacyPermanent = prefs.getBoolean(KEY_PERMANENT, false)
+        prefs.edit().putBoolean(KEY_MIGRATED, true).apply()
+        if (legacyPermanent) {
+            val all = prefs.getString(KEY_BLOCKED, null).orEmpty()
+            prefs.edit()
+                .putBoolean(KEY_PERMANENT, false)
+                .putString(KEY_PERMANENT_PACKAGES, all)
+                .apply()
+        }
+    }
 
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
@@ -34,19 +52,36 @@ class ScheduleStore(context: Context) {
             val raw = prefs.getString(KEY_BLOCKED, null) ?: return emptySet()
             return raw.split("\n").filter { it.isNotBlank() }.toSet()
         }
-        set(value) = prefs.edit().putString(KEY_BLOCKED, value.sorted().joinToString("\n")).apply()
+        set(value) {
+            val updated = if (veryPermanentEnabled) blockedPackages + value else value
+            prefs.edit().putString(KEY_BLOCKED, updated.sorted().joinToString("\n")).apply()
+        }
 
-    var permanentEnabled: Boolean
-        get() = prefs.getBoolean(KEY_PERMANENT, false)
-        set(value) = prefs.edit().putBoolean(KEY_PERMANENT, value).apply()
+    val permanentlyBlockedPackages: Set<String>
+        get() {
+            val stored = prefs.getString(KEY_PERMANENT_PACKAGES, null)
+                ?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+            return if (veryPermanentEnabled) blockedPackages else stored intersect blockedPackages
+        }
+
+    fun setAppLocks(timedPackages: Set<String>, permanentPackages: Set<String>) {
+        val all = timedPackages + permanentPackages
+        val updatedAll = if (veryPermanentEnabled) blockedPackages + all else all
+        val updatedPermanent = if (veryPermanentEnabled) updatedAll else permanentPackages
+        prefs.edit()
+            .putString(KEY_BLOCKED, updatedAll.sorted().joinToString("\n"))
+            .putString(KEY_PERMANENT_PACKAGES, updatedPermanent.sorted().joinToString("\n"))
+            .apply()
+    }
 
     var veryPermanentEnabled: Boolean
         get() = prefs.getBoolean(KEY_VERY_PERMANENT, false)
         set(value) {
+            val all = blockedPackages
             prefs.edit()
                 .putBoolean(KEY_VERY_PERMANENT, value)
-                .putBoolean(KEY_PERMANENT, value)
                 .putBoolean(KEY_ENABLED, value)
+                .putString(KEY_PERMANENT_PACKAGES, all.sorted().joinToString("\n"))
                 .apply()
         }
 
@@ -92,21 +127,45 @@ class ScheduleStore(context: Context) {
         get() = prefs.getBoolean(KEY_HIDE_SELF, true)
         set(value) = prefs.edit().putBoolean(KEY_HIDE_SELF, value).apply()
 
+    var themeMode: Int
+        get() = prefs.getInt(KEY_THEME_MODE, THEME_SYSTEM)
+        set(value) = prefs.edit().putInt(KEY_THEME_MODE, value).apply()
+
+    fun applyThemeMode() {
+        val nightMode = when (themeMode) {
+            THEME_LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+            THEME_DARK -> AppCompatDelegate.MODE_NIGHT_YES
+            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        }
+        AppCompatDelegate.setDefaultNightMode(nightMode)
+    }
+
     fun isBlocked(packageName: String): Boolean = blockedPackages.contains(packageName)
 
-    fun isBlockingActiveNow(): Boolean = veryPermanentEnabled || permanentEnabled || isActiveNow()
+    fun isPermanentlyBlocked(packageName: String): Boolean =
+        permanentlyBlockedPackages.contains(packageName)
+
+    fun isBlockingActiveFor(packageName: String): Boolean =
+        isPermanentlyBlocked(packageName) || (isBlocked(packageName) && isActiveNow())
+
+    fun isBlockingActiveNow(): Boolean =
+        veryPermanentEnabled || permanentlyBlockedPackages.isNotEmpty() || isActiveNow()
 
     fun allowTemporarily(packageName: String, durationMs: Long = TEMP_UNLOCK_MS) {
         temporarilyAllowed[packageName] = System.currentTimeMillis() + durationMs
     }
 
-    fun isTemporarilyAllowed(packageName: String): Boolean {
-        val expiry = temporarilyAllowed[packageName] ?: return false
-        if (System.currentTimeMillis() > expiry) {
+    fun isTemporarilyAllowed(packageName: String): Boolean =
+        temporaryAllowanceRemainingMs(packageName) > 0L
+
+    fun temporaryAllowanceRemainingMs(packageName: String): Long {
+        val expiry = temporarilyAllowed[packageName] ?: return 0L
+        val remaining = expiry - System.currentTimeMillis()
+        if (remaining <= 0L) {
             temporarilyAllowed.remove(packageName)
-            return false
+            return 0L
         }
-        return true
+        return remaining
     }
 
     fun isActiveNow(now: Calendar = Calendar.getInstance()): Boolean {
@@ -145,21 +204,28 @@ class ScheduleStore(context: Context) {
         return String.format("%02d:%02d", h, m)
     }
 
-    private companion object {
-        val temporarilyAllowed = java.util.concurrent.ConcurrentHashMap<String, Long>()
-        const val PREFS_NAME = "focusblock_schedule"
-        const val KEY_ENABLED = "enabled"
-        const val KEY_START = "start_minutes"
-        const val KEY_END = "end_minutes"
-        const val KEY_DAYS = "days"
-        const val KEY_BLOCKED = "blocked_packages"
-        const val KEY_PERMANENT = "permanent_enabled"
-        const val KEY_VERY_PERMANENT = "very_permanent_enabled"
-        const val KEY_HIDE_SELF = "hide_self_from_menu"
-        const val KEY_SALT = "pattern_salt"
-        const val KEY_PATTERN_HASH = "pattern_hash"
-        const val PBKDF2_ITERATIONS = 10000
-        const val TEMP_UNLOCK_MS = 60_000L
-        val DEFAULT_DAYS = setOf(1, 2, 3, 4, 5, 6, 7)
+    companion object {
+        const val THEME_SYSTEM = 0
+        const val THEME_LIGHT = 1
+        const val THEME_DARK = 2
+
+        private val temporarilyAllowed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        private const val PREFS_NAME = "focusblock_schedule"
+        private const val KEY_ENABLED = "enabled"
+        private const val KEY_START = "start_minutes"
+        private const val KEY_END = "end_minutes"
+        private const val KEY_DAYS = "days"
+        private const val KEY_BLOCKED = "blocked_packages"
+        private const val KEY_PERMANENT = "permanent_enabled"
+        private const val KEY_PERMANENT_PACKAGES = "permanent_packages"
+        private const val KEY_MIGRATED = "lock_modes_migrated"
+        private const val KEY_VERY_PERMANENT = "very_permanent_enabled"
+        private const val KEY_HIDE_SELF = "hide_self_from_menu"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_SALT = "pattern_salt"
+        private const val KEY_PATTERN_HASH = "pattern_hash"
+        private const val PBKDF2_ITERATIONS = 10000
+        private const val TEMP_UNLOCK_MS = 60_000L
+        private val DEFAULT_DAYS = setOf(1, 2, 3, 4, 5, 6, 7)
     }
 }

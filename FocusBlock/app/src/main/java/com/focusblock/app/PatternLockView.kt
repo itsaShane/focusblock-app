@@ -8,6 +8,7 @@ import android.os.Looper
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.content.ContextCompat
 
 class PatternLockView @JvmOverloads constructor(
     context: Context,
@@ -27,7 +28,7 @@ class PatternLockView @JvmOverloads constructor(
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xFF9E9E9E.toInt()
+        color = ContextCompat.getColor(context, R.color.pattern_dot)
     }
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -114,7 +115,10 @@ class PatternLockView @JvmOverloads constructor(
         val cell = gridSize() / 3f
         val dotRadius = cell * 0.12f
         val selectedRadius = cell * 0.22f
-        val color = if (error) 0xFFFF5252.toInt() else 0xFF3F51B5.toInt()
+        val color = ContextCompat.getColor(
+            context,
+            if (error) R.color.accent else R.color.primary
+        )
         selectedPaint.color = color
         linePaint.color = color
 

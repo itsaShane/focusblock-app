@@ -3,26 +3,37 @@ package com.focusblock.app
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.Button
-import androidx.appcompat.app.AlertDialog
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.ToggleButton
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
 import android.widget.Toast
+import android.widget.ToggleButton
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var store: ScheduleStore
-    private lateinit var enableSwitch: SwitchCompat
-    private lateinit var permanentSwitch: SwitchCompat
-    private lateinit var veryPermanentSwitch: SwitchCompat
+    private lateinit var blockingStatusText: TextView
+    private lateinit var homeStatusText: TextView
+    private lateinit var setHomeButton: Button
+    private lateinit var accessibilityStatusText: TextView
+    private lateinit var themeToggleGroup: MaterialButtonToggleGroup
+    private lateinit var enableSwitch: MaterialSwitch
+    private lateinit var veryPermanentSwitch: MaterialSwitch
     private lateinit var veryPermanentBanner: TextView
-    private lateinit var hideSelfSwitch: SwitchCompat
+    private lateinit var hideSelfSwitch: MaterialSwitch
     private lateinit var startTimeButton: Button
     private lateinit var endTimeButton: Button
     private lateinit var daysRow: LinearLayout
@@ -35,12 +46,17 @@ class SettingsActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == RESULT_OK && store.hasPattern) {
             when (pendingLockAction) {
-                ACTION_PERMANENT -> store.permanentEnabled = true
                 ACTION_VERY_PERMANENT -> confirmVeryPermanent()
             }
         }
         pendingLockAction = ACTION_NONE
         refreshUi()
+    }
+
+    private val homeRoleLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        refreshSystemStatus()
     }
 
     private val dayButtons = mutableMapOf<Int, ToggleButton>()
@@ -64,12 +80,28 @@ class SettingsActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         store = ScheduleStore(this)
 
+        val root = findViewById<View>(R.id.settingsRoot)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+
+        val toolbar = findViewById<MaterialToolbar>(R.id.settingsToolbar)
+        toolbar.setNavigationIcon(R.drawable.ic_back)
+        toolbar.setNavigationOnClickListener { finish() }
+
+        blockingStatusText = findViewById(R.id.blockingStatusText)
+        homeStatusText = findViewById(R.id.homeStatusText)
+        setHomeButton = findViewById(R.id.setHomeButton)
+        accessibilityStatusText = findViewById(R.id.accessibilityStatusText)
+        themeToggleGroup = findViewById(R.id.themeToggleGroup)
         enableSwitch = findViewById(R.id.enableSwitch)
-        permanentSwitch = findViewById(R.id.permanentSwitch)
         veryPermanentSwitch = findViewById(R.id.veryPermanentSwitch)
         veryPermanentBanner = findViewById(R.id.veryPermanentBanner)
         hideSelfSwitch = findViewById(R.id.hideSelfSwitch)
@@ -80,17 +112,27 @@ class SettingsActivity : AppCompatActivity() {
         val chooseAppsButton = findViewById<Button>(R.id.chooseAppsButton)
         val accessibilityButton = findViewById<Button>(R.id.accessibilityButton)
 
-        enableSwitch.setOnCheckedChangeListener { _, checked ->
-            if (!updatingUi) store.enabled = checked
+        setHomeButton.setOnClickListener {
+            homeRoleLauncher.launch(SetupHelper.defaultHomeIntent(this))
         }
 
-        permanentSwitch.setOnCheckedChangeListener { _, checked ->
-            if (updatingUi || store.veryPermanentEnabled) return@setOnCheckedChangeListener
-            if (checked && !store.hasPattern) {
-                pendingLockAction = ACTION_PERMANENT
-                patternSetupLauncher.launch(Intent(this, PatternSetupActivity::class.java))
-            } else {
-                store.permanentEnabled = checked
+        themeToggleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (updatingUi || !isChecked) return@addOnButtonCheckedListener
+            val mode = when (checkedId) {
+                R.id.themeLightButton -> ScheduleStore.THEME_LIGHT
+                R.id.themeDarkButton -> ScheduleStore.THEME_DARK
+                else -> ScheduleStore.THEME_SYSTEM
+            }
+            if (store.themeMode != mode) {
+                store.themeMode = mode
+                store.applyThemeMode()
+            }
+        }
+
+        enableSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!updatingUi) {
+                store.enabled = checked
+                refreshSystemStatus()
             }
         }
 
@@ -101,16 +143,21 @@ class SettingsActivity : AppCompatActivity() {
                 refreshUi()
                 return@setOnCheckedChangeListener
             }
-            if (checked) confirmVeryPermanent() else store.veryPermanentEnabled = false
+            if (checked) confirmVeryPermanent() else {
+                store.veryPermanentEnabled = false
+                refreshSystemStatus()
+            }
         }
 
         startTimeButton.setOnClickListener { showTimePicker(store.startMinutes) { minutes ->
             store.startMinutes = minutes
             refreshTimes()
+            refreshSystemStatus()
         } }
         endTimeButton.setOnClickListener { showTimePicker(store.endMinutes) { minutes ->
             store.endMinutes = minutes
             refreshTimes()
+            refreshSystemStatus()
         } }
 
         buildDayButtons()
@@ -124,6 +171,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         accessibilityButton.setOnClickListener {
+            Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
@@ -135,22 +183,79 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         updatingUi = true
+        val themeBtnId = when (store.themeMode) {
+            ScheduleStore.THEME_LIGHT -> R.id.themeLightButton
+            ScheduleStore.THEME_DARK -> R.id.themeDarkButton
+            else -> R.id.themeSystemButton
+        }
+        themeToggleGroup.check(themeBtnId)
         enableSwitch.isChecked = store.enabled
-        permanentSwitch.isChecked = store.permanentEnabled
         veryPermanentSwitch.isChecked = store.veryPermanentEnabled
         hideSelfSwitch.isChecked = store.hideSelfFromMenu
         val locked = store.veryPermanentEnabled
-        veryPermanentBanner.visibility = if (locked) android.view.View.VISIBLE else android.view.View.GONE
+        veryPermanentBanner.visibility = if (locked) View.VISIBLE else View.GONE
         enableSwitch.isEnabled = !locked
-        permanentSwitch.isEnabled = !locked
+        veryPermanentSwitch.isEnabled = !locked
         startTimeButton.isEnabled = !locked
         endTimeButton.isEnabled = !locked
         dayButtons.values.forEach { it.isEnabled = !locked }
-        findViewById<Button>(R.id.chooseAppsButton).isEnabled = !locked
+        findViewById<Button>(R.id.chooseAppsButton).apply {
+            isEnabled = true
+            setText(if (locked) R.string.add_apps_to_block else R.string.choose_apps)
+        }
         updatingUi = false
         refreshTimes()
         refreshDays()
         refreshBlockedSummary()
+        refreshSystemStatus()
+    }
+
+    private fun refreshSystemStatus() {
+        val baseStatus = when {
+            store.veryPermanentEnabled -> getString(R.string.status_active_very_permanent)
+            store.isActiveNow() -> getString(R.string.status_active_scheduled, store.endTimeLabel())
+            store.enabled -> getString(
+                R.string.status_inactive_scheduled,
+                store.timeLabel(store.startMinutes),
+                store.endTimeLabel()
+            )
+            else -> getString(R.string.status_disabled)
+        }
+        var status = baseStatus
+        val permanentCount = store.permanentlyBlockedPackages.size
+        if (!store.veryPermanentEnabled && permanentCount > 0) {
+            status += if (permanentCount == 1) {
+                getString(R.string.status_one_permanent_app_suffix)
+            } else {
+                getString(R.string.status_permanent_apps_suffix, permanentCount)
+            }
+        }
+        blockingStatusText.text = if (store.blockedPackages.isEmpty()) {
+            status + getString(R.string.status_no_apps)
+        } else {
+            status
+        }
+
+        val isHome = SetupHelper.isDefaultHome(this)
+        homeStatusText.setText(
+            if (isHome) R.string.home_status_active else R.string.home_status_inactive
+        )
+        homeStatusText.setTextColor(
+            ContextCompat.getColor(this, if (isHome) R.color.status_active else R.color.accent)
+        )
+        setHomeButton.visibility = if (isHome) View.GONE else View.VISIBLE
+
+        val hasAccessibility = SetupHelper.isAccessibilityServiceEnabled(this)
+        accessibilityStatusText.setText(
+            if (hasAccessibility) R.string.accessibility_status_active
+            else R.string.accessibility_status_inactive
+        )
+        accessibilityStatusText.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (hasAccessibility) R.color.status_active else R.color.accent
+            )
+        )
     }
 
     private fun confirmVeryPermanent() {
@@ -176,24 +281,41 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun buildDayButtons() {
+        val density = resources.displayMetrics.density
+        val margin = (3 * density).toInt()
+        val heightPx = (40 * density).toInt()
+        val textColors = ContextCompat.getColorStateList(this, R.color.day_toggle_text)
         dayLabels.forEach { (day, labelRes) ->
             val button = ToggleButton(this).apply {
                 textOn = getString(labelRes)
                 textOff = getString(labelRes)
                 text = getString(labelRes)
                 contentDescription = getString(dayNames.getValue(day))
+                background = ContextCompat.getDrawable(this@SettingsActivity, R.drawable.bg_day_toggle)
+                setTextColor(textColors)
+                textSize = 13f
+                isAllCaps = false
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(0, 0, 0, 0)
                 setOnCheckedChangeListener { _, checked ->
                     if (updatingUi) return@setOnCheckedChangeListener
                     val current = store.days.toMutableSet()
                     if (checked) current.add(day) else current.remove(day)
                     store.days = current
+                    refreshSystemStatus()
                 }
             }
             dayButtons[day] = button
-            val margin = (4 * resources.displayMetrics.density).toInt()
-            daysRow.addView(button, LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { marginStart = margin; marginEnd = margin })
+            daysRow.addView(
+                button,
+                LinearLayout.LayoutParams(0, heightPx, 1f).apply {
+                    marginStart = margin
+                    marginEnd = margin
+                }
+            )
         }
     }
 
@@ -205,18 +327,28 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun refreshBlockedSummary() {
-        val packages = store.blockedPackages
-        if (packages.isEmpty()) {
-            blockedAppsSummary.text = getString(R.string.none_selected)
-            return
-        }
         val pm = packageManager
-        val labels = packages.map { pkg ->
-            runCatching {
-                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-            }.getOrDefault(pkg)
+        fun label(pkg: String): String = runCatching {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+
+        val timedLabels = (store.blockedPackages - store.permanentlyBlockedPackages)
+            .map { label(it) }
+        val permanentLabels = store.permanentlyBlockedPackages.map { label(it) }
+
+        blockedAppsSummary.text = buildString {
+            if (timedLabels.isEmpty() && permanentLabels.isEmpty()) {
+                append(getString(R.string.none_selected))
+                return@buildString
+            }
+            if (timedLabels.isNotEmpty()) {
+                append(getString(R.string.blocked_summary_timed, timedLabels.joinToString(", ")))
+            }
+            if (permanentLabels.isNotEmpty()) {
+                if (timedLabels.isNotEmpty()) append("\n")
+                append(getString(R.string.blocked_summary_always, permanentLabels.joinToString(", ")))
+            }
         }
-        blockedAppsSummary.text = labels.joinToString(", ")
     }
 
     private fun showTimePicker(currentMinutes: Int, onPicked: (Int) -> Unit) {
@@ -234,7 +366,6 @@ class SettingsActivity : AppCompatActivity() {
 
     private companion object {
         const val ACTION_NONE = 0
-        const val ACTION_PERMANENT = 1
         const val ACTION_VERY_PERMANENT = 2
     }
 }

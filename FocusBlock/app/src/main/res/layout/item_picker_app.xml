@@ -2,9 +2,11 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="12dp">
 
     <ImageView
         android:id="@+id/pickerIcon"
@@ -16,17 +18,36 @@
         android:id="@+id/pickerLabel"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="14dp"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:maxLines="1"
         android:textColor="@color/text_primary"
-        android:textSize="16sp" />
+        android:textSize="15sp" />
 
     <CheckBox
-        android:id="@+id/pickerCheck"
+        android:id="@+id/pickerTimedCheck"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:clickable="false"
-        android:focusable="false" />
+        android:focusable="false"
+        android:minWidth="0dp"
+        android:paddingStart="4dp"
+        android:text="@string/lock_timed"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <CheckBox
+        android:id="@+id/pickerPermCheck"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:minWidth="0dp"
+        android:paddingStart="4dp"
+        android:text="@string/lock_always"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
 </LinearLayout>
