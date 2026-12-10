@@ -45,6 +45,7 @@
     <string name="very_permanent_banner">Very permanent mode active — uninstall FocusBlock to remove.</string>
     <string name="hide_self">Hide FocusBlock from this menu</string>
     <string name="blocked_permanently">Blocked until you unlock with your pattern</string>
+    <string name="blocked_very_permanent">Blocked. Uninstall FocusBlock to remove this.</string>
     <string name="day_name_mon">Monday</string>
     <string name="day_name_tue">Tuesday</string>
     <string name="day_name_wed">Wednesday</string>

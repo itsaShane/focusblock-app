@@ -96,8 +96,6 @@ class ScheduleStore(context: Context) {
 
     fun isBlockingActiveNow(): Boolean = veryPermanentEnabled || permanentEnabled || isActiveNow()
 
-    private val temporarilyAllowed = mutableMapOf<String, Long>()
-
     fun allowTemporarily(packageName: String, durationMs: Long = TEMP_UNLOCK_MS) {
         temporarilyAllowed[packageName] = System.currentTimeMillis() + durationMs
     }
@@ -148,6 +146,7 @@ class ScheduleStore(context: Context) {
     }
 
     private companion object {
+        val temporarilyAllowed = java.util.concurrent.ConcurrentHashMap<String, Long>()
         const val PREFS_NAME = "focusblock_schedule"
         const val KEY_ENABLED = "enabled"
         const val KEY_START = "start_minutes"

@@ -24,7 +24,10 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
-            pendingApp?.let { launch(it) }
+            pendingApp?.let {
+                store.allowTemporarily(it.packageName)
+                launch(it)
+            }
             pendingApp = null
         }
     }

@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
@@ -44,9 +45,11 @@ class BlockActivity : AppCompatActivity() {
 
         store = ScheduleStore(this)
 
-        onBackPressedDispatcher.addCallback(this) {
-            goHome()
-        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                goHome()
+            }
+        })
 
         updateUi(intent.getStringExtra(EXTRA_PACKAGE).orEmpty())
     }
@@ -68,7 +71,9 @@ class BlockActivity : AppCompatActivity() {
             getString(R.string.blocked_message, appName)
 
         val untilView = findViewById<TextView>(R.id.blockUntil)
-        if (store.veryPermanentEnabled || store.permanentEnabled) {
+        if (store.veryPermanentEnabled) {
+            untilView.text = getString(R.string.blocked_very_permanent)
+        } else if (store.permanentEnabled) {
             untilView.text = getString(R.string.blocked_permanently)
         } else {
             untilView.text = getString(R.string.blocked_until, store.endTimeLabel())
