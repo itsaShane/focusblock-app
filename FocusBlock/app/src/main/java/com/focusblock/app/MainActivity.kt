@@ -1,7 +1,9 @@
 package com.focusblock.app
 
 import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -318,21 +320,40 @@ class MainActivity : AppCompatActivity() {
         if (target == packageName) return false
         if (!SetupHelper.isDefaultHome(this)) return false
         if (!store.shouldDelegateHome()) return false
-        val intent = runCatching { packageManager.getLaunchIntentForPackage(target) }.getOrNull()
-        if (intent == null) {
+        val installed = runCatching { packageManager.getPackageInfo(target, 0) }.isSuccess
+        if (!installed) {
             store.normalLauncherPackage = null
             return false
         }
+        val intent = launcherIntentFor(target) ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         redirecting = true
         runCatching { startActivity(intent) }.onFailure {
             redirecting = false
-            store.normalLauncherPackage = null
             return false
         }
         finish()
         overridePendingTransition(0, 0)
         return true
+    }
+
+    /**
+     * Most launchers only declare CATEGORY_HOME, not CATEGORY_LAUNCHER, so
+     * getLaunchIntentForPackage returns null for them. Resolve their home
+     * activity and launch it explicitly.
+     */
+    private fun launcherIntentFor(pkg: String): Intent? {
+        packageManager.getLaunchIntentForPackage(pkg)?.let { return it }
+        val probe = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .setPackage(pkg)
+        val activity = runCatching {
+            packageManager.queryIntentActivities(probe, 0).firstOrNull()?.activityInfo
+        }.getOrNull() ?: return null
+        // Explicit component, no HOME category, so the system cannot re-route
+        // this back to the default home (which would loop).
+        return Intent(Intent.ACTION_MAIN)
+            .setComponent(ComponentName(activity.packageName, activity.name))
     }
 
     private fun updateSetupBanner() {
