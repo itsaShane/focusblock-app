@@ -1,0 +1,135 @@
+package com.focusblock.app
+
+import android.content.Context
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Calendar
+
+class ScheduleStore(context: Context) {
+
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    var enabled: Boolean
+        get() = prefs.getBoolean(KEY_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
+
+    var startMinutes: Int
+        get() = prefs.getInt(KEY_START, 22 * 60)
+        set(value) = prefs.edit().putInt(KEY_START, value).apply()
+
+    var endMinutes: Int
+        get() = prefs.getInt(KEY_END, 7 * 60)
+        set(value) = prefs.edit().putInt(KEY_END, value).apply()
+
+    var days: Set<Int>
+        get() {
+            val raw = prefs.getString(KEY_DAYS, null) ?: return DEFAULT_DAYS
+            return raw.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+        }
+        set(value) = prefs.edit().putString(KEY_DAYS, value.sorted().joinToString(",")).apply()
+
+    var blockedPackages: Set<String>
+        get() {
+            val raw = prefs.getString(KEY_BLOCKED, null) ?: return emptySet()
+            return raw.split("\n").filter { it.isNotBlank() }.toSet()
+        }
+        set(value) = prefs.edit().putString(KEY_BLOCKED, value.sorted().joinToString("\n")).apply()
+
+    var permanentEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PERMANENT, false)
+        set(value) = prefs.edit().putBoolean(KEY_PERMANENT, value).apply()
+
+    var veryPermanentEnabled: Boolean
+        get() = prefs.getBoolean(KEY_VERY_PERMANENT, false)
+        set(value) {
+            prefs.edit()
+                .putBoolean(KEY_VERY_PERMANENT, value)
+                .putBoolean(KEY_PERMANENT, value)
+                .putBoolean(KEY_ENABLED, value)
+                .apply()
+        }
+
+    val hasPattern: Boolean
+        get() = prefs.getString(KEY_PATTERN_HASH, null) != null
+
+    fun setPattern(indices: List<Int>) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        prefs.edit()
+            .putString(KEY_SALT, salt.toHex())
+            .putString(KEY_PATTERN_HASH, hashPattern(indices, salt.toHex()))
+            .apply()
+    }
+
+    fun verifyPattern(indices: List<Int>): Boolean {
+        if (!hasPattern) return false
+        val salt = prefs.getString(KEY_SALT, null) ?: return false
+        val expected = prefs.getString(KEY_PATTERN_HASH, null) ?: return false
+        val actual = hashPattern(indices, salt)
+        return MessageDigest.isEqual(expected.toByteArray(), actual.toByteArray())
+    }
+
+    private fun hashPattern(indices: List<Int>, salt: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val input = salt + "|" + indices.joinToString("-")
+        return digest.digest(input.toByteArray()).toHex()
+    }
+
+    private fun ByteArray.toHex(): String =
+        joinToString("") { "%02x".format(it) }
+
+    var hideSelfFromMenu: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_SELF, true)
+        set(value) = prefs.edit().putBoolean(KEY_HIDE_SELF, value).apply()
+
+    fun isBlocked(packageName: String): Boolean = blockedPackages.contains(packageName)
+
+    fun isBlockingActiveNow(): Boolean = veryPermanentEnabled || permanentEnabled || isActiveNow()
+
+    fun isActiveNow(now: Calendar = Calendar.getInstance()): Boolean {
+        if (!enabled) return false
+        val day = when (now.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.MONDAY -> 1
+            Calendar.TUESDAY -> 2
+            Calendar.WEDNESDAY -> 3
+            Calendar.THURSDAY -> 4
+            Calendar.FRIDAY -> 5
+            Calendar.SATURDAY -> 6
+            Calendar.SUNDAY -> 7
+            else -> 0
+        }
+        if (!days.contains(day)) return false
+        val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        return if (startMinutes <= endMinutes) {
+            minutes in startMinutes..endMinutes
+        } else {
+            minutes >= startMinutes || minutes <= endMinutes
+        }
+    }
+
+    fun endTimeLabel(): String {
+        val h = endMinutes / 60
+        val m = endMinutes % 60
+        return String.format("%02d:%02d", h, m)
+    }
+
+    fun timeLabel(minutes: Int): String {
+        val h = minutes / 60
+        val m = minutes % 60
+        return String.format("%02d:%02d", h, m)
+    }
+
+    private companion object {
+        const val PREFS_NAME = "focusblock_schedule"
+        const val KEY_ENABLED = "enabled"
+        const val KEY_START = "start_minutes"
+        const val KEY_END = "end_minutes"
+        const val KEY_DAYS = "days"
+        const val KEY_BLOCKED = "blocked_packages"
+        const val KEY_PERMANENT = "permanent_enabled"
+        const val KEY_VERY_PERMANENT = "very_permanent_enabled"
+        const val KEY_HIDE_SELF = "hide_self_from_menu"
+        const val KEY_SALT = "pattern_salt"
+        const val KEY_PATTERN_HASH = "pattern_hash"
+        val DEFAULT_DAYS = setOf(1, 2, 3, 4, 5, 6, 7)
+    }
+}
