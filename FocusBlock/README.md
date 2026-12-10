@@ -18,7 +18,7 @@ A simple, free Android app that blocks chosen apps during your focus hours — o
    ./gradlew testDebugUnitTest    # JVM unit tests for the blocking policy
    ```
 2. Open the `FocusBlock` folder in Android Studio, or build from the CLI as above. Requires JDK 17+ and Android SDK with platform 37 (compileSdk 37, targetSdk 36, minSdk 24).
-3. For a signed release build, create `keystore.properties` in the repo root (never commit it; it is gitignored):
+3. For a signed release build, create `keystore.properties` in the Gradle project root (`FocusBlock/`; never commit it — it and `*.jks` are gitignored):
    ```
    storeFile=/absolute/path/to/release.jks
    storePassword=...
