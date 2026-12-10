@@ -49,6 +49,10 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
+            if (store.shouldDelegateHome()) {
+                redirectToNormalLauncher()
+                return
+            }
             updateClock()
             updateFocusPill()
             handler.postDelayed(this, CLOCK_UPDATE_MS)
@@ -81,6 +85,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        store = ScheduleStore(this)
+        if (redirectToNormalLauncher()) return
         try {
             setContentView(R.layout.activity_main)
             initHome()
@@ -94,8 +100,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initHome() {
-        store = ScheduleStore(this)
-
         mainRoot = findViewById(R.id.mainRoot)
         ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -162,8 +166,15 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (redirectToNormalLauncher()) return
+    }
+
     override fun onResume() {
         super.onResume()
+        rememberNormalLauncher()
+        if (redirectToNormalLauncher()) return
         if (!fallbackMode) {
             updateSetupBanner()
             updateFocusPill()
@@ -277,7 +288,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestDefaultHome() {
+        rememberNormalLauncher()
         homeRoleLauncher.launch(SetupHelper.defaultHomeIntent(this))
+    }
+
+    /** Snapshot the current default home app so it can be used as the normal launcher. */
+    private fun rememberNormalLauncher() {
+        if (store.normalLauncherPackage != null) return
+        if (!SetupHelper.isDefaultHome(this)) {
+            SetupHelper.otherHomeHolders(this).firstOrNull()?.let {
+                store.normalLauncherPackage = it
+            }
+        }
+    }
+
+    /**
+     * Outside focus windows, hand the home press to the user's normal launcher.
+     * FocusBlock stays the system Home app (that cannot be time-boxed), so this
+     * is a transparent delegation: no UI is drawn before finish().
+     */
+    private fun redirectToNormalLauncher(): Boolean {
+        val target = store.normalLauncherPackage ?: return false
+        if (!store.redirectEnabled) return false
+        if (target == packageName) return false
+        if (!SetupHelper.isDefaultHome(this)) return false
+        if (!store.shouldDelegateHome()) return false
+        val intent = runCatching { packageManager.getLaunchIntentForPackage(target) }.getOrNull()
+        if (intent == null) {
+            store.normalLauncherPackage = null
+            return false
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        runCatching { startActivity(intent) }.onFailure {
+            store.normalLauncherPackage = null
+            return false
+        }
+        finish()
+        overridePendingTransition(0, 0)
+        return true
     }
 
     private fun updateSetupBanner() {

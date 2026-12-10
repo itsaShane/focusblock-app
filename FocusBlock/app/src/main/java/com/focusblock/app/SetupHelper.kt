@@ -39,8 +39,16 @@ object SetupHelper {
         return Intent(Settings.ACTION_HOME_SETTINGS)
     }
 
-    fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+    /** Other installed home apps (potential "normal launcher" choices). */
+    fun otherHomeHolders(context: Context): List<String> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return context.packageManager.queryIntentActivities(intent, 0)
+            .mapNotNull { it.activityInfo?.packageName }
+            .filter { it != context.packageName }
+            .distinct()
+    }
+
+    fun isAccessibilityServiceEnabled(context: Context): Boolean {        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         val expectedComponent = ComponentName(context, BlockMonitorService::class.java)
         val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
         if (enabledServices != null) {

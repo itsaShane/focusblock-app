@@ -51,6 +51,19 @@ object BlockPolicy {
     fun isAnyBlockingActive(state: BlockState, at: ZonedDateTime): Boolean =
         state.alwaysPackages.isNotEmpty() || isActiveAt(state, at)
 
+    /**
+     * Whether the FocusBlock home screen should hand off to the user's normal
+     * launcher: only when a normal launcher is chosen, very-permanent mode is
+     * off, and no schedule window is currently active. The enabled flag is part
+     * of [isActiveAt], so disabling blocking also hands the home back.
+     */
+    fun shouldDelegateHome(
+        state: BlockState,
+        veryPermanent: Boolean,
+        normalLauncherSet: Boolean,
+        at: ZonedDateTime
+    ): Boolean = normalLauncherSet && !veryPermanent && !isActiveAt(state, at)
+
     fun activeWindowAt(state: BlockState, at: ZonedDateTime): BlockWindow? =
         state.windows.firstOrNull { isWindowActive(it, at) }
 

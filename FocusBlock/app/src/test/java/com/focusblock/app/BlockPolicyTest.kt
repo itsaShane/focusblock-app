@@ -166,4 +166,23 @@ class BlockPolicyTest {
         assertEquals("afternoon", BlockPolicy.activeWindowAt(s, at("2026-01-05T14:00"))?.id)
         assertEquals(null, BlockPolicy.activeWindowAt(s, at("2026-01-05T12:30")))
     }
+
+    @Test
+    fun delegateHomeOutsideWindowsWhenNormalLauncherSet() {
+        val s = state(window = weekdayWindow())
+        assertTrue(BlockPolicy.shouldDelegateHome(s, veryPermanent = false, normalLauncherSet = true, at("2026-01-05T20:00")))
+        assertFalse(BlockPolicy.shouldDelegateHome(s, veryPermanent = false, normalLauncherSet = true, at("2026-01-05T12:00")))
+    }
+
+    @Test
+    fun delegateHomeRules() {
+        val s = state(window = weekdayWindow())
+        // no normal launcher chosen: never delegate
+        assertFalse(BlockPolicy.shouldDelegateHome(s, veryPermanent = false, normalLauncherSet = false, at("2026-01-05T20:00")))
+        // very permanent mode keeps the focus home
+        assertFalse(BlockPolicy.shouldDelegateHome(s, veryPermanent = true, normalLauncherSet = true, at("2026-01-05T20:00")))
+        // blocking disabled: delegate
+        val off = state(enabled = false, window = weekdayWindow())
+        assertTrue(BlockPolicy.shouldDelegateHome(off, veryPermanent = false, normalLauncherSet = true, at("2026-01-05T12:00")))
+    }
 }

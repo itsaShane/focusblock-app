@@ -141,6 +141,23 @@ class ScheduleStore(context: Context) {
         get() = prefs.getBoolean(KEY_HIDE_SELF, true)
         set(value) = prefs.edit().putBoolean(KEY_HIDE_SELF, value).apply()
 
+    /** The user's regular launcher, shown via home-handoff outside focus windows. */
+    var normalLauncherPackage: String?
+        get() = prefs.getString(KEY_NORMAL_LAUNCHER, null)
+        set(value) = prefs.edit().putString(KEY_NORMAL_LAUNCHER, value).apply()
+
+    var redirectEnabled: Boolean
+        get() = prefs.getBoolean(KEY_REDIRECT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_REDIRECT_ENABLED, value).apply()
+
+    fun shouldDelegateHome(): Boolean =
+        BlockPolicy.shouldDelegateHome(
+            currentState(),
+            veryPermanentEnabled,
+            normalLauncherPackage != null,
+            ZonedDateTime.now()
+        )
+
     var alwaysModeExplained: Boolean
         get() = prefs.getBoolean(KEY_ALWAYS_EXPLAINED, false)
         set(value) = prefs.edit().putBoolean(KEY_ALWAYS_EXPLAINED, value).apply()
@@ -225,6 +242,8 @@ class ScheduleStore(context: Context) {
         private const val KEY_MIGRATED = "lock_modes_migrated"
         private const val KEY_VERY_PERMANENT = "very_permanent_enabled"
         private const val KEY_HIDE_SELF = "hide_self_from_menu"
+        private const val KEY_NORMAL_LAUNCHER = "normal_launcher_package"
+        private const val KEY_REDIRECT_ENABLED = "redirect_enabled"
         private const val KEY_ALWAYS_EXPLAINED = "always_mode_explained"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SALT = "pattern_salt"

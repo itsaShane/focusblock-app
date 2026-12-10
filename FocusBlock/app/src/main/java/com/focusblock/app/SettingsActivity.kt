@@ -36,6 +36,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var veryPermanentSwitch: MaterialSwitch
     private lateinit var veryPermanentBanner: TextView
     private lateinit var hideSelfSwitch: MaterialSwitch
+    private lateinit var redirectSwitch: MaterialSwitch
+    private lateinit var normalLauncherText: TextView
+    private lateinit var changeLauncherButton: Button
     private lateinit var windowsContainer: LinearLayout
     private lateinit var addWindowButton: Button
     private lateinit var blockedAppsSummary: TextView
@@ -105,6 +108,9 @@ class SettingsActivity : AppCompatActivity() {
         veryPermanentSwitch = findViewById(R.id.veryPermanentSwitch)
         veryPermanentBanner = findViewById(R.id.veryPermanentBanner)
         hideSelfSwitch = findViewById(R.id.hideSelfSwitch)
+        redirectSwitch = findViewById(R.id.redirectSwitch)
+        normalLauncherText = findViewById(R.id.normalLauncherText)
+        changeLauncherButton = findViewById(R.id.changeLauncherButton)
         windowsContainer = findViewById(R.id.windowsContainer)
         addWindowButton = findViewById(R.id.addWindowButton)
         blockedAppsSummary = findViewById(R.id.blockedAppsSummary)
@@ -158,6 +164,12 @@ class SettingsActivity : AppCompatActivity() {
             if (!updatingUi) store.hideSelfFromMenu = checked
         }
 
+        redirectSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!updatingUi) store.redirectEnabled = checked
+        }
+
+        changeLauncherButton.setOnClickListener { showLauncherPicker() }
+
         accessibilityButton.setOnClickListener {
             Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
             SetupHelper.showAccessibilityDisclosure(this) {
@@ -182,6 +194,15 @@ class SettingsActivity : AppCompatActivity() {
         enableSwitch.isChecked = store.enabled
         veryPermanentSwitch.isChecked = store.veryPermanentEnabled
         hideSelfSwitch.isChecked = store.hideSelfFromMenu
+        redirectSwitch.isChecked = store.redirectEnabled
+        val isHome = SetupHelper.isDefaultHome(this)
+        redirectSwitch.isEnabled = isHome
+        changeLauncherButton.isEnabled = isHome
+        normalLauncherText.text = store.normalLauncherPackage?.let { pkg ->
+            runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+        } ?: getString(R.string.not_set)
         val locked = store.veryPermanentEnabled
         veryPermanentBanner.visibility = if (locked) View.VISIBLE else View.GONE
         enableSwitch.isEnabled = !locked
@@ -430,6 +451,30 @@ class SettingsActivity : AppCompatActivity() {
                 refreshSystemStatus()
             }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showLauncherPicker() {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val pkgs = packageManager.queryIntentActivities(intent, 0)
+            .mapNotNull { it.activityInfo?.packageName }
+            .filter { it != packageName }
+            .distinct()
+        if (pkgs.isEmpty()) {
+            Toast.makeText(this, R.string.no_other_launchers, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = pkgs.map { pkg ->
+            runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.normal_launcher_label)
+            .setItems(labels.toTypedArray()) { _, which ->
+                store.normalLauncherPackage = pkgs[which]
+                refreshUi()
+            }
             .show()
     }
 
