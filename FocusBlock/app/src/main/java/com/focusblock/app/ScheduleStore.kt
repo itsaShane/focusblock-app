@@ -3,6 +3,8 @@ package com.focusblock.app
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import java.security.SecureRandom
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Calendar
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -153,51 +155,38 @@ class ScheduleStore(context: Context) {
     fun isPermanentlyBlocked(packageName: String): Boolean =
         permanentlyBlockedPackages.contains(packageName)
 
+    private fun currentState(): BlockState = BlockState(
+        enabled = enabled,
+        windows = listOf(
+            BlockWindow(
+                days = days,
+                startMinutes = startMinutes,
+                endMinutes = endMinutes
+            )
+        ),
+        timedPackages = blockedPackages - permanentlyBlockedPackages,
+        alwaysPackages = permanentlyBlockedPackages
+    )
+
     fun isBlockingActiveFor(packageName: String): Boolean =
-        isPermanentlyBlocked(packageName) || (isBlocked(packageName) && isActiveNow())
+        BlockPolicy.shouldBlock(currentState(), packageName, ZonedDateTime.now())
 
     fun isBlockingActiveNow(): Boolean =
-        veryPermanentEnabled || permanentlyBlockedPackages.isNotEmpty() || isActiveNow()
+        veryPermanentEnabled || BlockPolicy.isAnyBlockingActive(currentState(), ZonedDateTime.now())
 
     fun allowTemporarily(packageName: String, durationMs: Long = TEMP_UNLOCK_MS) {
-        temporarilyAllowed[packageName] = System.currentTimeMillis() + durationMs
+        TempUnlockRegistry.allow(packageName, durationMs)
     }
 
     fun isTemporarilyAllowed(packageName: String): Boolean =
-        temporaryAllowanceRemainingMs(packageName) > 0L
+        TempUnlockRegistry.remainingMs(packageName) > 0L
 
-    fun temporaryAllowanceRemainingMs(packageName: String): Long {
-        val expiry = temporarilyAllowed[packageName] ?: return 0L
-        val remaining = expiry - System.currentTimeMillis()
-        if (remaining <= 0L) {
-            temporarilyAllowed.remove(packageName)
-            return 0L
-        }
-        return remaining
-    }
+    fun temporaryAllowanceRemainingMs(packageName: String): Long =
+        TempUnlockRegistry.remainingMs(packageName)
 
     fun isActiveNow(now: Calendar = Calendar.getInstance()): Boolean {
-        if (!enabled) return false
-        val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val today = dayOfWeek(now)
-        return if (startMinutes <= endMinutes) {
-            days.contains(today) && minutes >= startMinutes && minutes <= endMinutes
-        } else {
-            val yesterday = dayOfWeek((now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) })
-            (minutes >= startMinutes && days.contains(today)) ||
-                (minutes <= endMinutes && days.contains(yesterday))
-        }
-    }
-
-    private fun dayOfWeek(cal: Calendar): Int = when (cal.get(Calendar.DAY_OF_WEEK)) {
-        Calendar.MONDAY -> 1
-        Calendar.TUESDAY -> 2
-        Calendar.WEDNESDAY -> 3
-        Calendar.THURSDAY -> 4
-        Calendar.FRIDAY -> 5
-        Calendar.SATURDAY -> 6
-        Calendar.SUNDAY -> 7
-        else -> 0
+        val at = now.toInstant().atZone(ZoneId.systemDefault())
+        return BlockPolicy.isActiveAt(currentState(), at)
     }
 
     fun endTimeLabel(): String {
@@ -217,7 +206,6 @@ class ScheduleStore(context: Context) {
         const val THEME_LIGHT = 1
         const val THEME_DARK = 2
 
-        private val temporarilyAllowed = java.util.concurrent.ConcurrentHashMap<String, Long>()
         private const val PREFS_NAME = "focusblock_schedule"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_START = "start_minutes"
