@@ -34,7 +34,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = if (rootProject.file("keystore.properties").exists()) {
                 signingConfigs.getByName("release")
             } else {

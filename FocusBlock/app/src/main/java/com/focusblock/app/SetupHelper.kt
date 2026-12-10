@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 
 object SetupHelper {
 
@@ -59,5 +61,18 @@ object SetupHelper {
             entry.equals(flattened, ignoreCase = true) ||
                 entry.equals(shortFlattened, ignoreCase = true)
         }
+    }
+
+    /**
+     * Prominent disclosure shown before sending the user to system accessibility
+     * settings, as required for apps that use the Accessibility API.
+     */
+    fun showAccessibilityDisclosure(activity: AppCompatActivity, onContinue: () -> Unit) {
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.a11y_disclosure_title)
+            .setMessage(R.string.a11y_disclosure_message)
+            .setPositiveButton(R.string.a11y_disclosure_continue) { _, _ -> onContinue() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 }

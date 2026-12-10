@@ -1,41 +1,73 @@
 # FocusBlock
 
-A simple Android app that blocks chosen social media apps during scheduled times:
+A simple Android app that blocks chosen apps during your focus hours — no account, no subscription, no network permission.
 
-- **Hides them from your app menu** — FocusBlock acts as your home launcher: a minimalist home screen (wallpaper, clock, date) with a swipe-up app drawer that only lists allowed apps, so blocked apps cannot be found by scrolling or searching.
-- **Blocks them at runtime** — an AccessibilityService watches the foreground app; if a blocked app is opened during an active schedule, a full-screen block screen appears instead.
-- **Schedules** — set a start/end time (overnight windows like 22:00–07:00 work) and pick the days of the week.
-- **Per-app lock modes** — pick each app as **Timed** (blocked only during the schedule window, usable again once it ends) or **Always** (blocked around the clock). Both modes can be mixed freely; a draw-a-pattern passcode (stored only as a salted PBKDF2 hash) is required to open a blocked app early or enter Settings while Always apps are blocked.
-- **Very permanent mode** — the strictest lock: after pattern setup and a confirmation dialog, every currently blocked app is forced to Always and can no longer be removed or changed from inside the app. New apps can still be added afterwards as Timed or Always. The only way to remove the mode itself is to **uninstall FocusBlock**.
+- **Hides them from your app menu** — FocusBlock can act as your home launcher: a minimalist home screen (wallpaper, clock, date) with a swipe-up app drawer that only lists allowed apps, so blocked apps cannot be found by scrolling or searching.
+- **Blocks them at runtime** — an AccessibilityService watches the foreground app; if a blocked app is opened during an active window, a full-screen block screen is drawn instantly as an accessibility overlay (the blocked app never gets a visible frame).
+- **Multiple schedules** — set any number of daily time windows (overnight windows like 22:00–07:00 work) and pick the days of the week for each.
+- **Per-app lock modes** — mark each app **Timed** (blocked only during your windows, usable again once they end) or **Always** (blocked around the clock). Both modes can be mixed freely; a draw-a-pattern passcode (stored only as a salted PBKDF2 hash) is required to open a blocked app early or enter Settings while Always apps are blocked.
+- **Very permanent mode** — the strictest lock: after pattern setup and a confirmation dialog, every currently blocked app is forced to Always and can no longer be removed or changed from inside the app. New apps can still be added afterwards as Timed or Always. Note that Android system settings (clear app data, force stop, revoking the accessibility permission) always remain available — the mode is a speed bump, not a cage.
 - **Hide FocusBlock** — optional toggle (on by default) that keeps FocusBlock itself out of the launcher grid.
 
-## Setup
+## Build
 
-1. Open the `FocusBlock` folder in **Android Studio** (it will generate the Gradle wrapper on first sync; if not, run `gradle wrapper` once).
-2. Build and install on a device (minSdk 24 / Android 7.0+).
-3. When prompted in the app (or via long-press home screen → Home app → **Always**), **set FocusBlock as your default Home app**. This is what makes the home button land in FocusBlock and keeps blocked apps out of your stock app drawer; the accessibility service handles OS-level blocking either way.
-4. Open FocusBlock → Settings:
+1. Clone this repository. The Gradle wrapper is committed, so no extra setup:
+   ```
+   cd FocusBlock
+   ./gradlew assembleDebug        # debug APK in app/build/outputs/apk/debug/
+   ./gradlew testDebugUnitTest    # JVM unit tests for the blocking policy
+   ```
+2. Open the `FocusBlock` folder in Android Studio, or build from the CLI as above. Requires JDK 17+ and Android SDK with platform 37 (compileSdk 37, targetSdk 36, minSdk 24).
+3. For a signed release build, create `keystore.properties` in the repo root (never commit it; it is gitignored):
+   ```
+   storeFile=/absolute/path/to/release.jks
+   storePassword=...
+   keyAlias=...
+   keyPassword=...
+   ```
+   then run `./gradlew assembleRelease`. Without it, release builds fall back to the debug key.
+
+## Setup on device
+
+1. Install the APK (minSdk 24 / Android 7.0+).
+2. When prompted in the app (or via long-press home screen → Home app → **Always**), **set FocusBlock as your default Home app** (optional — only needed to hide blocked apps from the regular app drawer; blocking works either way).
+3. Open FocusBlock → Settings:
    - enable blocking,
-   - set the time window and days,
-   - tap **Choose apps to block** and tick each social media app as **Timed** (schedule only) or **Always** (around the clock),
-   - tap **Open accessibility settings** and enable the **FocusBlock** service.
+   - add one or more time windows and pick their days,
+   - tap **Choose apps to block** and tick each app as **Timed** or **Always**,
+   - tap **Open accessibility settings** (after an in-app disclosure) and enable the **FocusBlock** service.
 
 ## How it works
 
 | Component | Role |
 |---|---|
-| `MainActivity` | Minimalist home screen: wallpaper, clock/date, focus status; swipe up or tap **All apps** for the drawer, long-press for wallpaper & settings |
+| `MainActivity` | Minimalist home screen: wallpaper, clock/date, focus status; swipe up or tap **All apps** for the drawer, long-press for wallpaper & settings; crash-safe fallback UI |
 | `AppDrawerActivity` | App menu with search; filters blocked apps out of the grid while blocking is active |
-| `SettingsActivity` | Schedule (times, days) + enable toggle |
+| `SettingsActivity` | Window list (add/edit/delete), enable toggle, lock modes |
 | `AppPickerActivity` | Multi-select list of installed apps; each app is marked Timed or Always |
-| `BlockMonitorService` | AccessibilityService; intercepts foreground launches of blocked apps |
-| `BlockActivity` | Full-screen "App blocked" screen, auto-dismisses when the schedule ends |
-| `ScheduleStore` | SharedPreferences-backed schedule, per-app lock modes, pattern hash, and lock-mode state |
+| `BlockMonitorService` | AccessibilityService; detects foreground changes via a `ForegroundSource` and shows the block surface |
+| `BlockOverlay` | Block screen drawn as a `TYPE_ACCESSIBILITY_OVERLAY` window (no flicker, no background activity start) |
+| `BlockActivity` | Fallback block screen for devices that refuse the overlay window |
+| `BlockPolicy` | Pure, unit-tested decision logic for windows/days/overnight/DST and lock modes |
+| `ScheduleStore` | SharedPreferences-backed persistence (windows, per-app lock modes, pattern hash, lock-mode state) |
+| `WindowCodec` | Pure-Kotlin persistence codec for the window list |
+| `TempUnlockRegistry` | Process-wide record of pattern-granted temporary unlocks |
 | `PatternLockView` | Custom 3x3 draw-a-pattern view used for setup and unlock |
 | `PatternSetupActivity` / `UnlockActivity` | Pattern entry screens (setup asks twice; unlock verifies against the hash) |
 
-## Notes
+## Privacy
 
-- Blocking at runtime relies on the Android **Accessibility Service** (the standard mechanism available to regular apps). Hiding apps relies on FocusBlock being the **default home launcher**.
-- "Very permanent" means no in-app off switch. Android itself always allows the device owner to uninstall the app or revoke its permissions in system settings — no regular app can prevent that.
-- On Android 13+, apps must be granted the `QUERY_ALL_PACKAGES` visibility to list other apps; it is declared in the manifest.
+No `INTERNET` permission, no analytics, no third-party SDKs, `allowBackup=false`. The accessibility service is used only to detect the foreground package name; see [docs/privacy-policy.md](docs/privacy-policy.md).
+
+## Distribution notes
+
+- Store listing, privacy policy, and Play Console declaration notes live in [docs/](docs/).
+- Play requires targetSdk ≥ 36 (set) and will review the Accessibility API and `QUERY_ALL_PACKAGES` declarations; the code isolates foreground detection behind `ForegroundSource` so a UsageStats-based implementation can replace the accessibility one if the declaration is rejected.
+- The project is licensed under GPL-3.0 (see [LICENSE](LICENSE)); change it before publishing if you prefer a different license.
+
+## Known limitations
+
+- Blocking relies on the Android **Accessibility Service** (the standard mechanism available to regular apps) and hiding apps relies on FocusBlock being the **default home launcher**. Both are revocable in system settings at any time.
+- Web versions of blocked apps (e.g. a social network in a browser) are not blocked — block the browser too if that matters to you.
+- "Very permanent" has no in-app off switch, but Android system settings (clear data, force stop, revoke accessibility) always remain available.
+- On Android 13+, sideloaded apps need "Allow restricted settings" enabled in system settings before their accessibility service can be turned on.

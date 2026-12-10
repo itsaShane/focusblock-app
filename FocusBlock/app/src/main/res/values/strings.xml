@@ -60,6 +60,9 @@
     <string name="setup_missing_home">FocusBlock is not your Home app. Pressing Home returns to your regular launcher where apps are still visible.</string>
     <string name="setup_missing_accessibility">App blocker service is off. Blocked apps can still be opened from your regular launcher or notifications.</string>
     <string name="accessibility_toast_hint">Tap FocusBlock, then turn on Use FocusBlock</string>
+    <string name="a11y_disclosure_title">Before you enable FocusBlock</string>
+    <string name="a11y_disclosure_message">To block apps, Android requires FocusBlock to run an accessibility service. This lets FocusBlock see which app is currently in the foreground so it can show the block screen over blocked apps. FocusBlock does not read, log, or share any other screen content, and it has no network permission — nothing ever leaves your device. You can revoke this at any time in system settings.</string>
+    <string name="a11y_disclosure_continue">Continue to settings</string>
     <string name="status_active_very_permanent">Blocking status: Very permanent mode active</string>
     <string name="status_active_scheduled">Blocking status: Active now (until %1$s)</string>
     <string name="status_inactive_next">Blocking status: Scheduled, next change at %1$s</string>

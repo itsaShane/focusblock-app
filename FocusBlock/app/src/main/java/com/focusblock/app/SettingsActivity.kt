@@ -160,7 +160,9 @@ class SettingsActivity : AppCompatActivity() {
 
         accessibilityButton.setOnClickListener {
             Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            SetupHelper.showAccessibilityDisclosure(this) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
         }
     }
 
