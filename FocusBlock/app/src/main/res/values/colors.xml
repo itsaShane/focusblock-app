@@ -16,4 +16,5 @@
     <color name="pattern_dot">#C6C6C0</color>
     <color name="block_background">#12182B</color>
     <color name="block_surface">#1E2742</color>
+    <color name="ic_launcher_background">#3B5BDB</color>
 </resources>
