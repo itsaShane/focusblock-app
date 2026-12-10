@@ -51,7 +51,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
-            if (store.shouldDelegateHome()) {
+            if (homeLaunch && store.shouldDelegateHome()) {
                 redirectToNormalLauncher()
                 return
             }
@@ -84,13 +84,15 @@ class MainActivity : AppCompatActivity() {
 
     private var fallbackMode = false
     private var redirecting = false
+    private var homeLaunch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         store = ScheduleStore(this)
+        homeLaunch = intent.hasCategory(Intent.CATEGORY_HOME)
         rememberNormalLauncher()
-        if (redirectToNormalLauncher()) return
+        if (homeLaunch && redirectToNormalLauncher()) return
         try {
             setContentView(R.layout.activity_main)
             initHome()
@@ -172,13 +174,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (redirectToNormalLauncher()) return
+        setIntent(intent)
+        homeLaunch = intent.hasCategory(Intent.CATEGORY_HOME)
+        if (homeLaunch && redirectToNormalLauncher()) return
     }
 
     override fun onResume() {
         super.onResume()
         rememberNormalLauncher()
-        if (redirectToNormalLauncher()) return
+        if (homeLaunch && redirectToNormalLauncher()) return
         if (!fallbackMode) {
             updateSetupBanner()
             updateFocusPill()
