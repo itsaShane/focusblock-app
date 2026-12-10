@@ -87,7 +87,7 @@ class PatternLockView @JvmOverloads constructor(
                 addCell(cellAt(event.x, event.y))
                 invalidate()
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 drawing = false
                 val pattern = selected.toList()
                 if (pattern.size >= minLength) {
@@ -97,9 +97,13 @@ class PatternLockView @JvmOverloads constructor(
                     clearWithDelay(600)
                 }
                 invalidate()
+                performClick()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                drawing = false
+                invalidate()
             }
         }
-        performClick()
         return true
     }
 

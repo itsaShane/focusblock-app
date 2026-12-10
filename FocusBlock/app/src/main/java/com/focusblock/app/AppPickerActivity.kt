@@ -30,6 +30,7 @@ class AppPickerActivity : AppCompatActivity() {
         Thread {
             val apps = InstalledApps.loadLaunchableApps(this)
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 list.adapter = PickerAdapter(apps, selected) { pkg, checked ->
                     if (checked) selected.add(pkg) else selected.remove(pkg)
                 }

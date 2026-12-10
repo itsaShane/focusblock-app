@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val apps = InstalledApps.loadLaunchableApps(this, includeSelf = includeSelf)
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 allApps = apps
                 if (::adapter.isInitialized) applyFilter()
             }

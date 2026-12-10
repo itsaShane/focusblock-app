@@ -38,6 +38,7 @@
     <string name="wrong_pattern">Wrong pattern, try again</string>
     <string name="unlock_with_pattern">Unlock with pattern</string>
     <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
     <string name="very_permanent_mode">Very permanent mode</string>
     <string name="very_permanent_hint">Blocked apps stay locked with no in-app way to turn this off. Only uninstalling FocusBlock removes it.</string>
     <string name="very_permanent_warning">Very permanent mode cannot be disabled from inside the app. The only way to remove it is to uninstall FocusBlock. Continue?</string>
