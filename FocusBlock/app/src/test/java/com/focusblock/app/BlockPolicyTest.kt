@@ -1,5 +1,6 @@
 package com.focusblock.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,10 +19,11 @@ class BlockPolicyTest {
         enabled: Boolean = true,
         window: BlockWindow? = null,
         timed: Set<String> = emptySet(),
-        always: Set<String> = emptySet()
+        always: Set<String> = emptySet(),
+        windows2: List<BlockWindow> = emptyList()
     ) = BlockState(
         enabled = enabled,
-        windows = listOfNotNull(window),
+        windows = windows2.ifEmpty { listOfNotNull(window) },
         timedPackages = timed,
         alwaysPackages = always
     )
@@ -115,5 +117,53 @@ class BlockPolicyTest {
         assertTrue(BlockPolicy.isAnyBlockingActive(timedOnly, at("2026-01-05T12:00")))
         val withAlways = state(always = setOf("a"))
         assertTrue(BlockPolicy.isAnyBlockingActive(withAlways, at("2026-01-10T03:00")))
+    }
+
+    @Test
+    fun nextTransitionFindsWindowEnd() {
+        val s = state(window = BlockWindow(days = setOf(1), startMinutes = 22 * 60, endMinutes = 7 * 60))
+        val next = BlockPolicy.nextTransitionAt(s, at("2026-01-05T23:00")) // Monday 23:00
+        // window end is inclusive, so blocking flips off at 07:01
+        assertEquals(at("2026-01-06T07:01"), next)
+    }
+
+    @Test
+    fun nextTransitionFindsNextWindowStart() {
+        val s = state(window = BlockWindow(days = setOf(1), startMinutes = 22 * 60, endMinutes = 7 * 60))
+        val next = BlockPolicy.nextTransitionAt(s, at("2026-01-07T12:00")) // Wednesday noon
+        assertEquals(at("2026-01-12T22:00"), next) // next Monday 22:00
+    }
+
+    @Test
+    fun nextTransitionHandlesMultipleWindows() {
+        val s = state(
+            window = null,
+            windows2 = listOf(
+                BlockWindow(days = setOf(1, 2, 3, 4, 5), startMinutes = 9 * 60, endMinutes = 12 * 60),
+                BlockWindow(days = setOf(1, 2, 3, 4, 5), startMinutes = 13 * 60, endMinutes = 17 * 60)
+            )
+        )
+        assertEquals(at("2026-01-05T13:00"), BlockPolicy.nextTransitionAt(s, at("2026-01-05T12:30")))
+        assertEquals(at("2026-01-06T09:00"), BlockPolicy.nextTransitionAt(s, at("2026-01-05T18:00")))
+    }
+
+    @Test
+    fun nextTransitionIsNullWhenDisabled() {
+        val s = state(enabled = false, window = weekdayWindow())
+        assertEquals(null, BlockPolicy.nextTransitionAt(s, at("2026-01-05T12:00")))
+    }
+
+    @Test
+    fun activeWindowAtReturnsTheWindowBlockingNow() {
+        val s = state(
+            window = null,
+            windows2 = listOf(
+                BlockWindow(id = "morning", days = setOf(1), startMinutes = 9 * 60, endMinutes = 12 * 60),
+                BlockWindow(id = "afternoon", days = setOf(1), startMinutes = 13 * 60, endMinutes = 17 * 60)
+            )
+        )
+        assertEquals("morning", BlockPolicy.activeWindowAt(s, at("2026-01-05T10:00"))?.id)
+        assertEquals("afternoon", BlockPolicy.activeWindowAt(s, at("2026-01-05T14:00"))?.id)
+        assertEquals(null, BlockPolicy.activeWindowAt(s, at("2026-01-05T12:30")))
     }
 }

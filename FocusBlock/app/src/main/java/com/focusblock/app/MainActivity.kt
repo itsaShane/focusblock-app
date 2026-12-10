@@ -223,8 +223,8 @@ class MainActivity : AppCompatActivity() {
                 else getString(R.string.focus_pill_permanent, blockedCount)
             }
             else -> {
-                if (blockedCount == 1) getString(R.string.focus_pill_single_scheduled, store.endTimeLabel())
-                else getString(R.string.focus_pill_scheduled, store.endTimeLabel(), blockedCount)
+                if (blockedCount == 1) getString(R.string.focus_pill_single_scheduled, store.blockedUntilLabel())
+                else getString(R.string.focus_pill_scheduled, store.blockedUntilLabel(), blockedCount)
             }
         }
     }

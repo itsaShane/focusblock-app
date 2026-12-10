@@ -15,6 +15,7 @@ class ScheduleStore(context: Context) {
 
     init {
         migrateLegacyPermanentMode()
+        migrateLegacyWindow()
     }
 
     private fun migrateLegacyPermanentMode() {
@@ -30,24 +31,32 @@ class ScheduleStore(context: Context) {
         }
     }
 
+    private fun migrateLegacyWindow() {
+        if (prefs.contains(KEY_WINDOWS)) return
+        val legacy = BlockWindow(days = days, startMinutes = startMinutes, endMinutes = endMinutes)
+        prefs.edit().putString(KEY_WINDOWS, WindowCodec.encode(listOf(legacy))).apply()
+    }
+
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
 
-    var startMinutes: Int
+    /** Legacy single-window keys, still used to seed the first window on migration. */
+    val startMinutes: Int
         get() = prefs.getInt(KEY_START, 22 * 60)
-        set(value) = prefs.edit().putInt(KEY_START, value).apply()
 
-    var endMinutes: Int
+    val endMinutes: Int
         get() = prefs.getInt(KEY_END, 7 * 60)
-        set(value) = prefs.edit().putInt(KEY_END, value).apply()
 
-    var days: Set<Int>
+    val days: Set<Int>
         get() {
             val raw = prefs.getString(KEY_DAYS, null) ?: return DEFAULT_DAYS
             return raw.split(",").mapNotNull { it.toIntOrNull() }.toSet()
         }
-        set(value) = prefs.edit().putString(KEY_DAYS, value.sorted().joinToString(",")).apply()
+
+    var windows: List<BlockWindow>
+        get() = WindowCodec.decode(prefs.getString(KEY_WINDOWS, null).orEmpty())
+        set(value) = prefs.edit().putString(KEY_WINDOWS, WindowCodec.encode(value)).apply()
 
     var blockedPackages: Set<String>
         get() {
@@ -156,13 +165,7 @@ class ScheduleStore(context: Context) {
 
     private fun currentState(): BlockState = BlockState(
         enabled = enabled,
-        windows = listOf(
-            BlockWindow(
-                days = days,
-                startMinutes = startMinutes,
-                endMinutes = endMinutes
-            )
-        ),
+        windows = windows,
         timedPackages = blockedPackages - permanentlyBlockedPackages,
         alwaysPackages = permanentlyBlockedPackages
     )
@@ -188,11 +191,16 @@ class ScheduleStore(context: Context) {
         return BlockPolicy.isActiveAt(currentState(), at)
     }
 
-    fun endTimeLabel(): String {
-        val h = endMinutes / 60
-        val m = endMinutes % 60
-        return String.format("%02d:%02d", h, m)
+    /** End time of the window currently blocking (used on the block screen). */
+    fun blockedUntilLabel(at: ZonedDateTime = ZonedDateTime.now()): String {
+        val active = BlockPolicy.activeWindowAt(currentState(), at)
+        return timeLabel(active?.endMinutes ?: windows.firstOrNull()?.endMinutes ?: endMinutes)
     }
+
+    /** Label of the next time blocking switches on or off, or null if none. */
+    fun nextTransitionLabel(at: ZonedDateTime = ZonedDateTime.now()): String? =
+        BlockPolicy.nextTransitionAt(currentState(), at)
+            ?.let { timeLabel(it.hour * 60 + it.minute) }
 
     fun timeLabel(minutes: Int): String {
         val h = minutes / 60
@@ -210,6 +218,7 @@ class ScheduleStore(context: Context) {
         private const val KEY_START = "start_minutes"
         private const val KEY_END = "end_minutes"
         private const val KEY_DAYS = "days"
+        private const val KEY_WINDOWS = "windows"
         private const val KEY_BLOCKED = "blocked_packages"
         private const val KEY_PERMANENT = "permanent_enabled"
         private const val KEY_PERMANENT_PACKAGES = "permanent_packages"

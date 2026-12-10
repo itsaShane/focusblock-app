@@ -121,7 +121,7 @@ class BlockOverlay(private val service: BlockMonitorService) {
                     else R.string.blocked_permanently
                 )
             } else {
-                service.getString(R.string.blocked_until, service.store.endTimeLabel())
+                service.getString(R.string.blocked_until, service.store.blockedUntilLabel())
             }
     }
 

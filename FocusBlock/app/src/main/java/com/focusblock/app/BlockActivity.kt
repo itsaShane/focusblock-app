@@ -96,7 +96,7 @@ class BlockActivity : AppCompatActivity() {
                 else R.string.blocked_permanently
             )
         } else {
-            untilView.text = getString(R.string.blocked_until, store.endTimeLabel())
+            untilView.text = getString(R.string.blocked_until, store.blockedUntilLabel())
         }
 
         val homeButton = findViewById<Button>(R.id.homeButton)

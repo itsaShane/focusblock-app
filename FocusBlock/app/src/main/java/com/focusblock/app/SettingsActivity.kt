@@ -3,6 +3,7 @@ package com.focusblock.app
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -21,6 +22,7 @@ import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
+import java.util.UUID
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -34,9 +36,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var veryPermanentSwitch: MaterialSwitch
     private lateinit var veryPermanentBanner: TextView
     private lateinit var hideSelfSwitch: MaterialSwitch
-    private lateinit var startTimeButton: Button
-    private lateinit var endTimeButton: Button
-    private lateinit var daysRow: LinearLayout
+    private lateinit var windowsContainer: LinearLayout
+    private lateinit var addWindowButton: Button
     private lateinit var blockedAppsSummary: TextView
     private var updatingUi = false
     private var pendingLockAction: Int = ACTION_NONE
@@ -59,7 +60,6 @@ class SettingsActivity : AppCompatActivity() {
         refreshSystemStatus()
     }
 
-    private val dayButtons = mutableMapOf<Int, ToggleButton>()
     private val dayLabels = mapOf(
         1 to R.string.day_mon,
         2 to R.string.day_tue,
@@ -105,9 +105,8 @@ class SettingsActivity : AppCompatActivity() {
         veryPermanentSwitch = findViewById(R.id.veryPermanentSwitch)
         veryPermanentBanner = findViewById(R.id.veryPermanentBanner)
         hideSelfSwitch = findViewById(R.id.hideSelfSwitch)
-        startTimeButton = findViewById(R.id.startTimeButton)
-        endTimeButton = findViewById(R.id.endTimeButton)
-        daysRow = findViewById(R.id.daysRow)
+        windowsContainer = findViewById(R.id.windowsContainer)
+        addWindowButton = findViewById(R.id.addWindowButton)
         blockedAppsSummary = findViewById(R.id.blockedAppsSummary)
         val chooseAppsButton = findViewById<Button>(R.id.chooseAppsButton)
         val accessibilityButton = findViewById<Button>(R.id.accessibilityButton)
@@ -149,18 +148,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        startTimeButton.setOnClickListener { showTimePicker(store.startMinutes) { minutes ->
-            store.startMinutes = minutes
-            refreshTimes()
-            refreshSystemStatus()
-        } }
-        endTimeButton.setOnClickListener { showTimePicker(store.endMinutes) { minutes ->
-            store.endMinutes = minutes
-            refreshTimes()
-            refreshSystemStatus()
-        } }
-
-        buildDayButtons()
+        addWindowButton.setOnClickListener { showWindowEditor(null) }
 
         chooseAppsButton.setOnClickListener {
             startActivity(Intent(this, AppPickerActivity::class.java))
@@ -196,16 +184,13 @@ class SettingsActivity : AppCompatActivity() {
         veryPermanentBanner.visibility = if (locked) View.VISIBLE else View.GONE
         enableSwitch.isEnabled = !locked
         veryPermanentSwitch.isEnabled = !locked
-        startTimeButton.isEnabled = !locked
-        endTimeButton.isEnabled = !locked
-        dayButtons.values.forEach { it.isEnabled = !locked }
+        addWindowButton.isEnabled = !locked
         findViewById<Button>(R.id.chooseAppsButton).apply {
             isEnabled = true
             setText(if (locked) R.string.add_apps_to_block else R.string.choose_apps)
         }
         updatingUi = false
-        refreshTimes()
-        refreshDays()
+        refreshWindows()
         refreshBlockedSummary()
         refreshSystemStatus()
     }
@@ -213,12 +198,12 @@ class SettingsActivity : AppCompatActivity() {
     private fun refreshSystemStatus() {
         val baseStatus = when {
             store.veryPermanentEnabled -> getString(R.string.status_active_very_permanent)
-            store.isActiveNow() -> getString(R.string.status_active_scheduled, store.endTimeLabel())
-            store.enabled -> getString(
-                R.string.status_inactive_scheduled,
-                store.timeLabel(store.startMinutes),
-                store.endTimeLabel()
-            )
+            store.isActiveNow() -> getString(R.string.status_active_scheduled, store.blockedUntilLabel())
+            store.enabled -> {
+                val next = store.nextTransitionLabel()
+                if (next != null) getString(R.string.status_inactive_next, next)
+                else getString(R.string.status_disabled)
+            }
             else -> getString(R.string.status_disabled)
         }
         var status = baseStatus
@@ -275,16 +260,115 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun refreshTimes() {
-        startTimeButton.text = store.timeLabel(store.startMinutes)
-        endTimeButton.text = store.timeLabel(store.endMinutes)
+    private fun refreshWindows() {
+        windowsContainer.removeAllViews()
+        val locked = store.veryPermanentEnabled
+        if (store.windows.isEmpty()) {
+            val hint = TextView(this).apply {
+                setText(R.string.no_windows)
+                setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_secondary))
+                textSize = 13f
+            }
+            windowsContainer.addView(hint)
+        }
+        store.windows.forEach { w -> windowsContainer.addView(windowRow(w, locked)) }
     }
 
-    private fun buildDayButtons() {
+    private fun windowRow(w: BlockWindow, locked: Boolean): View {
         val density = resources.displayMetrics.density
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+        }
+        val summary = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            text = windowSummary(w)
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_primary))
+        }
+        val edit = Button(this).apply {
+            text = getString(R.string.edit_window)
+            isEnabled = !locked
+            setOnClickListener { showWindowEditor(w) }
+        }
+        val delete = Button(this).apply {
+            text = getString(R.string.delete_window)
+            isEnabled = !locked
+            setOnClickListener { deleteWindow(w) }
+        }
+        row.addView(summary)
+        row.addView(edit)
+        row.addView(delete)
+        return row
+    }
+
+    private fun windowSummary(w: BlockWindow): String {
+        val days = if (w.days.size == 7) {
+            getString(R.string.every_day)
+        } else {
+            w.days.sorted().joinToString("") { getString(dayLabels.getValue(it)) }
+        }
+        return "${store.timeLabel(w.startMinutes)}–${store.timeLabel(w.endMinutes)}  $days"
+    }
+
+    private fun deleteWindow(w: BlockWindow) {
+        store.windows = store.windows.filter { it.id != w.id }
+        refreshWindows()
+        refreshSystemStatus()
+    }
+
+    private fun showWindowEditor(existing: BlockWindow?) {
+        var start = existing?.startMinutes ?: 22 * 60
+        var end = existing?.endMinutes ?: 7 * 60
+        val selectedDays = (existing?.days ?: setOf(1, 2, 3, 4, 5, 6, 7)).toMutableSet()
+
+        val density = resources.displayMetrics.density
+        val pad = (20 * density).toInt()
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, (pad / 2).toInt())
+        }
+
+        val timesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val startBtn = Button(this).apply { text = store.timeLabel(start) }
+        val dash = TextView(this).apply {
+            text = " – "
+            textSize = 15f
+            setPadding((8 * density).toInt(), 0, (8 * density).toInt(), 0)
+        }
+        val endBtn = Button(this).apply { text = store.timeLabel(end) }
+        startBtn.setOnClickListener {
+            showTimePicker(start) { picked ->
+                start = picked
+                startBtn.text = store.timeLabel(picked)
+            }
+        }
+        endBtn.setOnClickListener {
+            showTimePicker(end) { picked ->
+                end = picked
+                endBtn.text = store.timeLabel(picked)
+            }
+        }
+        timesRow.addView(startBtn)
+        timesRow.addView(dash)
+        timesRow.addView(endBtn)
+        layout.addView(timesRow)
+
+        val daysLabel = TextView(this).apply {
+            setText(R.string.days_label)
+            textSize = 14f
+            setPadding(0, (16 * density).toInt(), 0, (8 * density).toInt())
+        }
+        layout.addView(daysLabel)
+
+        val daysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val textColors = ContextCompat.getColorStateList(this, R.color.day_toggle_text)
         val margin = (3 * density).toInt()
         val heightPx = (40 * density).toInt()
-        val textColors = ContextCompat.getColorStateList(this, R.color.day_toggle_text)
         dayLabels.forEach { (day, labelRes) ->
             val button = ToggleButton(this).apply {
                 textOn = getString(labelRes)
@@ -300,15 +384,11 @@ class SettingsActivity : AppCompatActivity() {
                 minHeight = 0
                 minimumHeight = 0
                 setPadding(0, 0, 0, 0)
+                isChecked = selectedDays.contains(day)
                 setOnCheckedChangeListener { _, checked ->
-                    if (updatingUi) return@setOnCheckedChangeListener
-                    val current = store.days.toMutableSet()
-                    if (checked) current.add(day) else current.remove(day)
-                    store.days = current
-                    refreshSystemStatus()
+                    if (checked) selectedDays.add(day) else selectedDays.remove(day)
                 }
             }
-            dayButtons[day] = button
             daysRow.addView(
                 button,
                 LinearLayout.LayoutParams(0, heightPx, 1f).apply {
@@ -317,13 +397,38 @@ class SettingsActivity : AppCompatActivity() {
                 }
             )
         }
-    }
+        layout.addView(daysRow)
 
-    private fun refreshDays() {
-        updatingUi = true
-        val selected = store.days
-        dayButtons.forEach { (day, button) -> button.isChecked = selected.contains(day) }
-        updatingUi = false
+        AlertDialog.Builder(this)
+            .setTitle(if (existing == null) R.string.add_window else R.string.edit_window_title)
+            .setView(layout)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (selectedDays.isEmpty()) {
+                    Toast.makeText(this, R.string.pick_a_day, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val updated = if (existing == null) {
+                    store.windows + BlockWindow(
+                        id = UUID.randomUUID().toString(),
+                        days = selectedDays.toSet(),
+                        startMinutes = start,
+                        endMinutes = end
+                    )
+                } else {
+                    store.windows.map {
+                        if (it.id == existing.id) {
+                            it.copy(days = selectedDays.toSet(), startMinutes = start, endMinutes = end)
+                        } else {
+                            it
+                        }
+                    }
+                }
+                store.windows = updated
+                refreshWindows()
+                refreshSystemStatus()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun refreshBlockedSummary() {

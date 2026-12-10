@@ -56,8 +56,9 @@ object BlockPolicy {
 
     /**
      * Earliest instant after [at] at which the active/inactive state actually
-     * flips, scanning the next 8 days of window boundaries. Null when disabled
-     * or no windows exist.
+     * flips, scanning the next 8 days of window boundaries. Window ends are
+     * inclusive, so the off-flip happens one minute after endMinutes. Null when
+     * disabled or no windows exist.
      */
     fun nextTransitionAt(state: BlockState, at: ZonedDateTime): ZonedDateTime? {
         if (!state.enabled || state.windows.isEmpty()) return null
@@ -65,9 +66,12 @@ object BlockPolicy {
         for (offset in 0..8L) {
             val date = at.toLocalDate().plusDays(offset)
             for (w in state.windows) {
-                for (minutes in setOf(w.startMinutes, w.endMinutes)) {
-                    if (minutes >= 24 * 60) continue
-                    val candidate = ZonedDateTime.of(date.atTime(minutes / 60, minutes % 60), at.zone)
+                for (minutes in setOf(w.startMinutes, w.endMinutes + 1)) {
+                    val candidate = if (minutes >= 24 * 60) {
+                        ZonedDateTime.of(date.plusDays(1).atStartOfDay(), at.zone)
+                    } else {
+                        ZonedDateTime.of(date.atTime(minutes / 60, minutes % 60), at.zone)
+                    }
                     if (!candidate.isAfter(at)) continue
                     val before = isActiveAt(state, candidate.minusMinutes(1))
                     val after = isActiveAt(state, candidate)
