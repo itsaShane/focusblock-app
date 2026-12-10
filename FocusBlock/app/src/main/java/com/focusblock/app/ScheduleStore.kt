@@ -150,6 +150,10 @@ class ScheduleStore(context: Context) {
         get() = prefs.getBoolean(KEY_REDIRECT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_REDIRECT_ENABLED, value).apply()
 
+    var setupCompleted: Boolean
+        get() = prefs.getBoolean(KEY_SETUP_COMPLETED, false)
+        set(value) = prefs.edit().putBoolean(KEY_SETUP_COMPLETED, value).apply()
+
     fun shouldDelegateHome(): Boolean =
         BlockPolicy.shouldDelegateHome(
             currentState(),
@@ -244,6 +248,7 @@ class ScheduleStore(context: Context) {
         private const val KEY_HIDE_SELF = "hide_self_from_menu"
         private const val KEY_NORMAL_LAUNCHER = "normal_launcher_package"
         private const val KEY_REDIRECT_ENABLED = "redirect_enabled"
+        private const val KEY_SETUP_COMPLETED = "setup_completed"
         private const val KEY_ALWAYS_EXPLAINED = "always_mode_explained"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SALT = "pattern_salt"

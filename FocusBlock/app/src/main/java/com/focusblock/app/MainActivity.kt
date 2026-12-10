@@ -46,8 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var setHomeButton: Button
     private lateinit var enableBlockerButton: Button
     private lateinit var mainRoot: View
-    private var homePromptShown = false
-
+    
     private val handler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
@@ -90,6 +89,11 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         store = ScheduleStore(this)
+        if (!store.setupCompleted) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            finish()
+            return
+        }
         homeLaunch = intent.hasCategory(Intent.CATEGORY_HOME)
         rememberNormalLauncher()
         if (homeLaunch && redirectToNormalLauncher()) return
@@ -157,7 +161,7 @@ class MainActivity : AppCompatActivity() {
         enableBlockerButton.setOnClickListener {
             Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
             SetupHelper.showAccessibilityDisclosure(this) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                startActivity(SetupHelper.accessibilityDetailsIntent(this))
             }
         }
     }
@@ -186,17 +190,6 @@ class MainActivity : AppCompatActivity() {
         if (!fallbackMode) {
             updateSetupBanner()
             updateFocusPill()
-        }
-        if (!fallbackMode && !homePromptShown && !SetupHelper.isDefaultHome(this)) {
-            homePromptShown = true
-            AlertDialog.Builder(this)
-                .setTitle(R.string.home_prompt_title)
-                .setMessage(R.string.home_prompt_message)
-                .setPositiveButton(R.string.home_prompt_button) { _, _ ->
-                    requestDefaultHome()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
         }
     }
 

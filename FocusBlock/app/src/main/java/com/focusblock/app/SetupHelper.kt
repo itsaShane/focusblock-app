@@ -65,6 +65,25 @@ object SetupHelper {
         return otherHomeHolders(context).singleOrNull()
     }
 
+    /**
+     * Opens the system page for our accessibility service directly, which on
+     * Android 13+ is also where "Allow restricted settings" lives for sideloaded
+     * apps. Falls back to the full accessibility list.
+     */
+    fun accessibilityDetailsIntent(context: Context): Intent {
+        val component = ComponentName(context, BlockMonitorService::class.java)
+        // ACTION_ACCESSIBILITY_DETAILS_SETTINGS is a hidden @SystemApi constant, so
+        // use its stable literal value; EXTRA_COMPONENT_NAME is public. Fall back to
+        // the full accessibility list on devices that don't handle the details page.
+        val details = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+        return if (context.packageManager.resolveActivity(details, 0) != null) {
+            details
+        } else {
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        }
+    }
+
     fun isAccessibilityServiceEnabled(context: Context): Boolean {        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         val expectedComponent = ComponentName(context, BlockMonitorService::class.java)
         val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)

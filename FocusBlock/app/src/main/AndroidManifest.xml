@@ -46,6 +46,11 @@
             android:label="@string/settings_title" />
 
         <activity
+            android:name=".SetupActivity"
+            android:exported="false"
+            android:label="@string/setup_title" />
+
+        <activity
             android:name=".AppPickerActivity"
             android:exported="false"
             android:label="@string/picker_title" />

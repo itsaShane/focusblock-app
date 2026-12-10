@@ -30,13 +30,9 @@ A simple, free Android app that blocks chosen apps during your focus hours — o
 
 ## Setup on device
 
-1. Install the APK (minSdk 24 / Android 7.0+).
-2. When prompted in the app (or via long-press home screen → Home app → **Always**), **set FocusBlock as your default Home app** (optional — only needed to hide blocked apps from the regular app drawer; blocking works either way).
-3. Open FocusBlock → Settings:
-   - enable blocking,
-   - add one or more time windows and pick their days,
-   - tap **Choose apps to block** and tick each app as **Timed** or **Always**,
-   - tap **Open accessibility settings** (after an in-app disclosure) and enable the **FocusBlock** service.
+1. Install the APK (minSdk 24 / Android 7.0+). Sideloaded apps need "install from unknown sources" once.
+2. Open FocusBlock — a guided setup checklist walks you through: pick apps to block, pick the times (a default window is pre-filled), turn on the blocker service, and optionally make FocusBlock your Home app so blocked apps are hidden from the drawer. The blocker step deep-links straight to FocusBlock's accessibility page; on Android 13+, enable "Allow restricted settings" from that page's three-dot menu first.
+3. During focus windows, pressing Home shows the minimalist FocusBlock home; outside them it hands off to your normal launcher (see Settings → "Use FocusBlock only during focus hours").
 
 ## How it works
 
