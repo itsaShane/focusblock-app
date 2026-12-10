@@ -96,4 +96,7 @@
     <string name="blocked_summary_always">Always: %1$s</string>
     <string name="app_drawer_title">Apps</string>
     <string name="all_apps">All apps</string>
+    <string name="change_wallpaper">Change wallpaper</string>
+    <string name="set_wallpaper_title">Set wallpaper</string>
+    <string name="wallpaper_picker_unavailable">No wallpaper picker available on this device</string>
 </resources>

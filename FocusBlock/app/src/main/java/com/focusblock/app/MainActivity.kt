@@ -63,10 +63,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        runCatching {
-            val wallpaper = WallpaperManager.getInstance(this).peekDrawable()
-            if (wallpaper != null) window.setBackgroundDrawable(wallpaper)
-        }
+        applyWallpaper()
         setContentView(R.layout.activity_main)
         store = ScheduleStore(this)
 
@@ -97,6 +94,10 @@ class MainActivity : AppCompatActivity() {
                     }
                     return false
                 }
+
+                override fun onLongPress(e: MotionEvent) {
+                    showHomeMenu()
+                }
             }
         )
         mainRoot.setOnTouchListener { _, event ->
@@ -105,14 +106,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         settingsButton.setOnClickListener {
-            if (!store.veryPermanentEnabled &&
-                store.permanentlyBlockedPackages.isNotEmpty() &&
-                store.hasPattern
-            ) {
-                settingsLauncher.launch(Intent(this, UnlockActivity::class.java))
-            } else {
-                startActivity(Intent(this, SettingsActivity::class.java))
-            }
+            openSettings()
         }
 
         drawerHint.setOnClickListener { openDrawer() }
@@ -139,6 +133,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyWallpaper()
         updateSetupBanner()
         updateFocusPill()
         if (!homePromptShown && !SetupHelper.isDefaultHome(this)) {
@@ -157,6 +152,45 @@ class MainActivity : AppCompatActivity() {
     private fun openDrawer() {
         startActivity(Intent(this, AppDrawerActivity::class.java))
         overridePendingTransition(R.anim.drawer_in, 0)
+    }
+
+    private fun openSettings() {
+        if (!store.veryPermanentEnabled &&
+            store.permanentlyBlockedPackages.isNotEmpty() &&
+            store.hasPattern
+        ) {
+            settingsLauncher.launch(Intent(this, UnlockActivity::class.java))
+        } else {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+    }
+
+    private fun applyWallpaper() {
+        runCatching {
+            val wallpaper = WallpaperManager.getInstance(this).peekDrawable()
+            if (wallpaper != null) window.setBackgroundDrawable(wallpaper)
+        }
+    }
+
+    private fun showHomeMenu() {
+        val options = arrayOf(getString(R.string.change_wallpaper), getString(R.string.settings_button))
+        AlertDialog.Builder(this)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> openWallpaperPicker()
+                    1 -> openSettings()
+                }
+            }
+            .show()
+    }
+
+    private fun openWallpaperPicker() {
+        runCatching {
+            val intent = Intent(Intent.ACTION_SET_WALLPAPER)
+            startActivity(Intent.createChooser(intent, getString(R.string.set_wallpaper_title)))
+        }.onFailure {
+            Toast.makeText(this, R.string.wallpaper_picker_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun updateClock() {

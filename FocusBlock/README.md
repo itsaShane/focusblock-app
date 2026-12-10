@@ -24,7 +24,7 @@ A simple Android app that blocks chosen social media apps during scheduled times
 
 | Component | Role |
 |---|---|
-| `MainActivity` | Minimalist home screen: wallpaper, clock/date, focus status; swipe up or tap **All apps** for the drawer |
+| `MainActivity` | Minimalist home screen: wallpaper, clock/date, focus status; swipe up or tap **All apps** for the drawer, long-press for wallpaper & settings |
 | `AppDrawerActivity` | App menu with search; filters blocked apps out of the grid while blocking is active |
 | `SettingsActivity` | Schedule (times, days) + enable toggle |
 | `AppPickerActivity` | Multi-select list of installed apps; each app is marked Timed or Always |
