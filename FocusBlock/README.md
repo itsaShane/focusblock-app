@@ -39,7 +39,7 @@ A simple, free Android app that blocks chosen apps during your focus hours — o
 | Component | Role |
 |---|---|
 | `MainActivity` | Minimalist home screen: wallpaper, clock/date, focus status; swipe up or tap **All apps** for the drawer, long-press for wallpaper & settings; crash-safe fallback UI |
-| `AppDrawerActivity` | App menu with search; filters blocked apps out of the grid while blocking is active |
+| `AppDrawerActivity` | App menu with search; filters blocked apps out of the grid while blocking is active; long-press an app for app info or uninstall |
 | `SettingsActivity` | Window list (add/edit/delete), enable toggle, lock modes |
 | `AppPickerActivity` | Multi-select list of installed apps; each app is marked Timed or Always |
 | `BlockMonitorService` | AccessibilityService; detects foreground changes via a `ForegroundSource` and shows the block surface |
@@ -66,6 +66,7 @@ No `INTERNET` permission, no analytics, no third-party SDKs, `allowBackup=false`
 ## Known limitations
 
 - Blocking relies on the Android **Accessibility Service** (the standard mechanism available to regular apps) and hiding apps relies on FocusBlock being the **default home launcher**. Both are revocable in system settings at any time.
+- While the phone is locked or the screen is off, no block surface is shown — it would cover the lock screen and hide the system's fingerprint prompt (e.g. an NFC payment approval). Blocking resumes as soon as the phone is unlocked.
 - The scheduled home handoff keeps FocusBlock as the system Home app and delegates to your normal launcher outside focus windows; Android does not allow the home role itself to be time-boxed, so each Home press out of hours is one extra hop (a quick handoff, no UI flash).
 - Web versions of blocked apps (e.g. a social network in a browser) are not blocked — block the browser too if that matters to you.
 - "Very permanent" has no in-app off switch, but Android system settings (clear data, force stop, revoke accessibility) always remain available.

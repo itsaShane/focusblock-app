@@ -175,6 +175,14 @@ class BlockPolicyTest {
     }
 
     @Test
+    fun blockSurfaceOnlyWhenScreenOnAndUnlocked() {
+        assertTrue(BlockPolicy.canShowBlockSurface(screenOn = true, deviceLocked = false))
+        assertFalse(BlockPolicy.canShowBlockSurface(screenOn = true, deviceLocked = true))
+        assertFalse(BlockPolicy.canShowBlockSurface(screenOn = false, deviceLocked = false))
+        assertFalse(BlockPolicy.canShowBlockSurface(screenOn = false, deviceLocked = true))
+    }
+
+    @Test
     fun delegateHomeRules() {
         val s = state(window = weekdayWindow())
         // no normal launcher chosen: never delegate

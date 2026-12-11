@@ -88,6 +88,18 @@ class ScheduleStore(context: Context) {
             .apply()
     }
 
+    /** Drops a package from both block lists, e.g. after the app was uninstalled. */
+    fun removePackage(packageName: String) {
+        if (packageName !in blockedPackages) return
+        prefs.edit()
+            .putString(KEY_BLOCKED, (blockedPackages - packageName).sorted().joinToString("\n"))
+            .putString(
+                KEY_PERMANENT_PACKAGES,
+                (permanentlyBlockedPackages - packageName).sorted().joinToString("\n")
+            )
+            .apply()
+    }
+
     var veryPermanentEnabled: Boolean
         get() = prefs.getBoolean(KEY_VERY_PERMANENT, false)
         set(value) {

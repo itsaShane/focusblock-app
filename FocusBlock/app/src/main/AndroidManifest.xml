@@ -55,15 +55,17 @@
             android:exported="false"
             android:label="@string/picker_title" />
 
-        <!-- Full-screen screen shown when a blocked app is detected -->
+        <!-- Full-screen screen shown when a blocked app is detected. No
+             showWhenLocked/turnScreenOn: a block surface must never cover the
+             keyguard (it would hide the system fingerprint prompt) or wake
+             the display. While locked, BlockMonitorService skips blocking and
+             re-evaluates on unlock. -->
         <activity
             android:name=".BlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:showWhenLocked="true"
-            android:theme="@style/Theme.FocusBlock.Block"
-            android:turnScreenOn="true" />
+            android:theme="@style/Theme.FocusBlock.Block" />
 
         <activity
             android:name=".PatternSetupActivity"
@@ -73,9 +75,7 @@
         <activity
             android:name=".UnlockActivity"
             android:exported="false"
-            android:label="@string/unlock_title"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true" />
+            android:label="@string/unlock_title" />
 
         <!-- Watches the foreground app and intercepts blocked launches -->
         <service

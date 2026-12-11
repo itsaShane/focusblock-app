@@ -1,5 +1,6 @@
 package com.focusblock.app
 
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,7 +11,8 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 
 class AppAdapter(
-    private val onClick: (AppInfo) -> Unit
+    private val onClick: (AppInfo) -> Unit,
+    private val onLongClick: (AppInfo) -> Unit
 ) : ListAdapter<AppInfo, AppAdapter.AppViewHolder>(DIFF_CALLBACK) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
@@ -31,6 +33,11 @@ class AppAdapter(
             icon.setImageDrawable(app.icon)
             label.text = app.label
             itemView.setOnClickListener { onClick(app) }
+            itemView.setOnLongClickListener {
+                itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                onLongClick(app)
+                true
+            }
         }
     }
 

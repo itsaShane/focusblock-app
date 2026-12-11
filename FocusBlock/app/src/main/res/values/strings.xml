@@ -134,6 +134,9 @@
     <string name="blocked_summary_always">Always: %1$s</string>
     <string name="app_drawer_title">Apps</string>
     <string name="all_apps">All apps</string>
+    <string name="app_menu_app_info">App info</string>
+    <string name="app_menu_uninstall">Uninstall</string>
+    <string name="system_action_unavailable">No system app can handle this on this device</string>
     <string name="change_wallpaper">Change wallpaper</string>
     <string name="system_wallpaper_picker">System wallpaper picker</string>
     <string name="wallpaper_set_ok">Wallpaper updated</string>

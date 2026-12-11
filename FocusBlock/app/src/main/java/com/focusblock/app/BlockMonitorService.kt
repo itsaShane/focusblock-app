@@ -1,12 +1,16 @@
 package com.focusblock.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.core.content.ContextCompat
 
 class BlockMonitorService : AccessibilityService() {
 
@@ -18,9 +22,31 @@ class BlockMonitorService : AccessibilityService() {
     private var lastShownAt: Long = 0L
     private val expiryCheckRunnable = Runnable { checkForeground(null, windowScanNeeded = true) }
 
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    handler.removeCallbacks(expiryCheckRunnable)
+                    lastBlockedPackage = null
+                    if (BlockUiState.isVisible) overlay.dismiss()
+                }
+                Intent.ACTION_SCREEN_ON -> checkForeground(null, windowScanNeeded = true)
+            }
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         foregroundSource.setListener { pkg, windowScanNeeded -> checkForeground(pkg, windowScanNeeded) }
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -28,6 +54,21 @@ class BlockMonitorService : AccessibilityService() {
     }
 
     private fun checkForeground(eventPkg: String?, windowScanNeeded: Boolean) {
+        // Never show a block surface while the device is locked or the screen
+        // is off: a full-screen window over the keyguard hides the system's
+        // biometric prompt, and showing one must not wake the display. The next
+        // window event or ACTION_SCREEN_ON re-evaluates.
+        if (!BlockPolicy.canShowBlockSurface(
+                screenOn = DeviceLockState.isScreenOn(this),
+                deviceLocked = DeviceLockState.isDeviceLocked(this)
+            )
+        ) {
+            lastBlockedPackage = null
+            handler.removeCallbacks(expiryCheckRunnable)
+            if (BlockUiState.isVisible) overlay.dismiss()
+            return
+        }
+
         val allowancePending = TempUnlockRegistry.hasAny()
         if (!store.isBlockingActiveNow() && !allowancePending) {
             lastBlockedPackage = null
@@ -38,7 +79,11 @@ class BlockMonitorService : AccessibilityService() {
 
         if (eventPkg != null) {
             if (eventPkg == packageName) {
-                if (!BlockUiState.isVisible) {
+                if (BlockUiState.isVisible) {
+                    // FocusBlock itself is in the foreground: never leave the
+                    // block surface up over our own home screen.
+                    overlay.dismiss()
+                } else {
                     lastBlockedPackage = null
                     BlockUiState.clearDismissed()
                 }
@@ -114,15 +159,16 @@ class BlockMonitorService : AccessibilityService() {
 
     private fun findVisibleBlockedPackage(): String? {
         val windowList = runCatching { windows }.getOrNull() ?: return null
-        for (window in windowList) {
-            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
-            val rootPkg = runCatching { window.root?.packageName?.toString() }.getOrNull()
-                ?: continue
-            if (rootPkg != packageName && store.isBlockingActiveFor(rootPkg)) {
-                return rootPkg
-            }
-        }
-        return null
+        val appWindows = windowList.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        if (appWindows.isEmpty()) return null
+        // Only the window the user is interacting with counts as foreground;
+        // fall back to the top-most application window by layer. Background app
+        // windows (behind the keyguard or another app) must not trigger a block.
+        val foreground = appWindows.firstOrNull { runCatching { it.isActive }.getOrDefault(false) }
+            ?: appWindows.maxByOrNull { runCatching { it.layer }.getOrDefault(0) }
+        val rootPkg = runCatching { foreground?.root?.packageName?.toString() }.getOrNull()
+            ?: return null
+        return if (rootPkg != packageName && store.isBlockingActiveFor(rootPkg)) rootPkg else null
     }
 
     private fun isIgnoredSystemPackage(pkg: String): Boolean {
@@ -157,6 +203,7 @@ class BlockMonitorService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenReceiver) }
         handler.removeCallbacks(expiryCheckRunnable)
         overlay.dismiss()
         super.onDestroy()

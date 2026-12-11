@@ -64,6 +64,15 @@ object BlockPolicy {
         at: ZonedDateTime
     ): Boolean = normalLauncherSet && !veryPermanent && !isActiveAt(state, at)
 
+    /**
+     * Whether a block surface may be shown at all. It must never appear while
+     * the device is locked or the screen is off: a full-screen window over the
+     * keyguard hides the system's biometric prompt (e.g. an NFC payment
+     * approval), and showing one must never wake the display.
+     */
+    fun canShowBlockSurface(screenOn: Boolean, deviceLocked: Boolean): Boolean =
+        screenOn && !deviceLocked
+
     fun activeWindowAt(state: BlockState, at: ZonedDateTime): BlockWindow? =
         state.windows.firstOrNull { isWindowActive(it, at) }
 
