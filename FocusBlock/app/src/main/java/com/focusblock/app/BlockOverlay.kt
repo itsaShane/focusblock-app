@@ -71,13 +71,18 @@ class BlockOverlay(private val service: BlockMonitorService) {
 
     fun dismiss() {
         handler.removeCallbacks(dismissCheck)
+        val hadView = view != null
         view?.let { v ->
             runCatching { service.getSystemService(WindowManager::class.java).removeView(v) }
         }
         view = null
         currentPackage = null
-        BlockUiState.isVisible = false
-        BlockUiState.activePackage = null
+        if (hadView) {
+            // Only the surface that actually owns the shared state may clear it;
+            // BlockActivity sets the same flags while it is the visible surface.
+            BlockUiState.isVisible = false
+            BlockUiState.activePackage = null
+        }
     }
 
     private fun wireButtons(v: View, pkg: String) {

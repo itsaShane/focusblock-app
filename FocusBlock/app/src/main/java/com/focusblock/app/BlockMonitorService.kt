@@ -30,7 +30,8 @@ class BlockMonitorService : AccessibilityService() {
                     lastBlockedPackage = null
                     if (BlockUiState.isVisible) overlay.dismiss()
                 }
-                Intent.ACTION_SCREEN_ON -> checkForeground(null, windowScanNeeded = true)
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT ->
+                    checkForeground(null, windowScanNeeded = true)
             }
         }
     }
@@ -44,6 +45,7 @@ class BlockMonitorService : AccessibilityService() {
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )

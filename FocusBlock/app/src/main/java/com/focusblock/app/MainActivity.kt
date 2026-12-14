@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -50,10 +51,8 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
-            if (homeLaunch && store.shouldDelegateHome()) {
-                redirectToNormalLauncher()
-                return
-            }
+            if (!uiReady) return
+            if (homeLaunch && store.shouldDelegateHome() && redirectToNormalLauncher()) return
             updateClock()
             updateFocusPill()
             handler.postDelayed(this, CLOCK_UPDATE_MS)
@@ -72,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     private val homeRoleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        updateSetupBanner()
+        if (uiReady) updateSetupBanner()
     }
 
     private val wallpaperPickerLauncher = registerForActivityResult(
@@ -82,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var fallbackMode = false
+    private var uiReady = false
     private var redirecting = false
     private var homeLaunch = false
 
@@ -164,11 +164,12 @@ class MainActivity : AppCompatActivity() {
                 startActivity(SetupHelper.accessibilityDetailsIntent(this))
             }
         }
+        uiReady = true
     }
 
     override fun onStart() {
         super.onStart()
-        if (!fallbackMode) handler.post(clockTick)
+        if (!fallbackMode && uiReady) handler.post(clockTick)
     }
 
     override fun onStop() {
@@ -187,7 +188,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         rememberNormalLauncher()
         if (homeLaunch && redirectToNormalLauncher()) return
-        if (!fallbackMode) {
+        if (!fallbackMode && uiReady) {
             updateSetupBanner()
             updateFocusPill()
         }
@@ -367,13 +368,17 @@ class MainActivity : AppCompatActivity() {
             lp.marginStart = if (isHome) 0 else (8 * resources.displayMetrics.density).toInt()
             enableBlockerButton.layoutParams = lp
         }
-        setupBannerMessage.setText(
-            when {
-                !isHome && !hasAccessibility -> R.string.setup_missing_both
-                !isHome -> R.string.setup_missing_home
-                else -> R.string.setup_missing_accessibility
+        val base = when {
+            !isHome && !hasAccessibility -> getString(R.string.setup_missing_both)
+            !isHome -> getString(R.string.setup_missing_home)
+            else -> getString(R.string.setup_missing_accessibility)
+        }
+        setupBannerMessage.text =
+            if (!hasAccessibility && Build.VERSION.SDK_INT >= 33) {
+                base + "\n\n" + getString(R.string.restricted_settings_hint)
+            } else {
+                base
             }
-        )
     }
 
     private fun installFallbackUi() {

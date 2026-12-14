@@ -31,4 +31,13 @@ class TempUnlockRegistryTest {
     fun unknownPackageHasNoAllowance() {
         assertEquals(0L, TempUnlockRegistry.remainingMs("com.twitter.android", nowMs = 0))
     }
+
+    @Test
+    fun expiredAllowancesArePrunedFromQueries() {
+        TempUnlockRegistry.allow("com.instagram.android", 60_000, nowMs = 1_000)
+        assertTrue(TempUnlockRegistry.hasAny(nowMs = 30_000))
+        assertEquals(61_000L, TempUnlockRegistry.soonestExpiryMs(nowMs = 30_000))
+        assertTrue(!TempUnlockRegistry.hasAny(nowMs = 61_000))
+        assertEquals(null, TempUnlockRegistry.soonestExpiryMs(nowMs = 61_000))
+    }
 }

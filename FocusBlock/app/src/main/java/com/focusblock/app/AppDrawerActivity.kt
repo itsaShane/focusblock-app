@@ -169,7 +169,8 @@ class AppDrawerActivity : AppCompatActivity() {
                     else -> Intent(Intent.ACTION_DELETE)
                 }.apply {
                     data = Uri.fromParts("package", app.packageName, null)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // No FLAG_ACTIVITY_NEW_TASK: the result must be delivered when
+                    // the system dialog closes, so uninstalls can be pruned.
                 }
                 try {
                     systemActionLauncher.launch(intent)

@@ -6,6 +6,8 @@
         tools:ignore="QueryAllPackagesPolicy" />
     <!-- Normal permission: lets the in-app wallpaper picker set the home wallpaper reliably -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Normal permission: required on Android 9+ to request app uninstalls (ACTION_DELETE) from the drawer -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <application
         android:name=".FocusBlockApp"

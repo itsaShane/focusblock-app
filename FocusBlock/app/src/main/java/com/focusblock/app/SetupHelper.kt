@@ -52,7 +52,9 @@ object SetupHelper {
     fun currentDefaultHomePackage(context: Context): String? {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val info = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        return info?.activityInfo?.packageName
+        val pkg = info?.activityInfo?.packageName
+        // With no default home set, resolveActivity returns the system chooser.
+        return if (pkg == null || pkg == "android") null else pkg
     }
 
     /**

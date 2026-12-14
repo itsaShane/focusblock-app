@@ -24,12 +24,22 @@ object TempUnlockRegistry {
         return remaining
     }
 
-    /** Earliest absolute expiry across all allowances, or null if none. */
-    fun soonestExpiryMs(): Long? = allowed.values.minOrNull()
+    /** Earliest absolute expiry across all allowances, or null if none. Expired entries are pruned. */
+    fun soonestExpiryMs(nowMs: Long = System.currentTimeMillis()): Long? {
+        pruneExpired(nowMs)
+        return allowed.values.minOrNull()
+    }
 
-    fun hasAny(): Boolean = allowed.isNotEmpty()
+    fun hasAny(nowMs: Long = System.currentTimeMillis()): Boolean {
+        pruneExpired(nowMs)
+        return allowed.isNotEmpty()
+    }
 
     fun clear() {
         allowed.clear()
+    }
+
+    private fun pruneExpired(nowMs: Long) {
+        allowed.entries.removeIf { it.value <= nowMs }
     }
 }

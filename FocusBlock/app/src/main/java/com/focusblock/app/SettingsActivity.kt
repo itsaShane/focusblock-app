@@ -1,6 +1,7 @@
 package com.focusblock.app
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -240,10 +241,13 @@ class SettingsActivity : AppCompatActivity() {
         setHomeButton.visibility = if (isHome) View.GONE else View.VISIBLE
 
         val hasAccessibility = SetupHelper.isAccessibilityServiceEnabled(this)
-        accessibilityStatusText.setText(
-            if (hasAccessibility) R.string.accessibility_status_active
-            else R.string.accessibility_status_inactive
-        )
+        accessibilityStatusText.text =
+            if (hasAccessibility) {
+                getString(R.string.accessibility_status_active)
+            } else {
+                getString(R.string.accessibility_status_inactive) +
+                    if (Build.VERSION.SDK_INT >= 33) "\n" + getString(R.string.restricted_settings_hint) else ""
+            }
         accessibilityStatusText.setTextColor(
             ContextCompat.getColor(
                 this,

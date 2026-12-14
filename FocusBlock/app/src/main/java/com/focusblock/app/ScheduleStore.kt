@@ -156,14 +156,23 @@ class ScheduleStore(context: Context) {
     /** The user's regular launcher, shown via home-handoff outside focus windows. */
     var normalLauncherPackage: String?
         get() = prefs.getString(KEY_NORMAL_LAUNCHER, null)
-        set(value) = prefs.edit().putString(KEY_NORMAL_LAUNCHER, value).apply()
+        set(value) {
+            // With no default home set, the system chooser resolves to the
+            // framework package "android"; never persist that as a launcher.
+            prefs.edit().putString(KEY_NORMAL_LAUNCHER, if (value == "android") null else value).apply()
+        }
 
     var redirectEnabled: Boolean
         get() = prefs.getBoolean(KEY_REDIRECT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_REDIRECT_ENABLED, value).apply()
 
     var setupCompleted: Boolean
-        get() = prefs.getBoolean(KEY_SETUP_COMPLETED, false)
+        get() = prefs.getBoolean(
+            KEY_SETUP_COMPLETED,
+            // Users upgrading from before the setup checklist already have
+            // config, so don't send them through setup again.
+            prefs.contains(KEY_ENABLED) || prefs.contains(KEY_BLOCKED)
+        )
         set(value) = prefs.edit().putBoolean(KEY_SETUP_COMPLETED, value).apply()
 
     fun shouldDelegateHome(): Boolean =
