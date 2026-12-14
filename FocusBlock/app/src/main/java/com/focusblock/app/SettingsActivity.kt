@@ -1,5 +1,8 @@
 package com.focusblock.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -153,16 +156,42 @@ class SettingsActivity : AppCompatActivity() {
         changeLauncherButton.setOnClickListener { showLauncherPicker() }
 
         accessibilityButton.setOnClickListener {
+            AppLog.d("tap: open accessibility settings")
             Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
             SetupHelper.showAccessibilityDisclosure(this) {
-                startActivity(SetupHelper.accessibilityDetailsIntent(this))
+                SetupHelper.openAccessibilitySettings(this)
             }
         }
+
+        findViewById<Button>(R.id.logButton).setOnClickListener { showLogDialog() }
     }
 
     override fun onResume() {
         super.onResume()
         refreshUi()
+    }
+
+    private fun showLogDialog() {
+        AppLog.d("view diagnostic log")
+        val text = TextView(this).apply {
+            setTextIsSelectable(true)
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            text = AppLog.readTail()
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(text)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.diagnostic_log_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.copy_log) { _, _ ->
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("FocusBlock log", AppLog.readTail()))
+                Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun refreshUi() {

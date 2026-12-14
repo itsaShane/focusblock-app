@@ -54,7 +54,7 @@ A simple, free Android app that blocks chosen apps during your focus hours — o
 
 ## Privacy
 
-No `INTERNET` permission, no analytics, no third-party SDKs, `allowBackup=false`. The accessibility service is used only to detect the foreground package name; see [docs/privacy-policy.md](docs/privacy-policy.md).
+No `INTERNET` permission, no analytics, no third-party SDKs, `allowBackup=false`. The accessibility service is used only to detect the foreground package name; see [docs/privacy-policy.md](docs/privacy-policy.md). A diagnostic log (Settings → Diagnostic log) is written only to the app's private storage and is never transmitted.
 
 ## Distribution notes
 

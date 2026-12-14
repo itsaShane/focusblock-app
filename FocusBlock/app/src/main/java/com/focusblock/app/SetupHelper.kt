@@ -68,22 +68,18 @@ object SetupHelper {
     }
 
     /**
-     * Opens the system page for our accessibility service directly, which on
-     * Android 13+ is also where "Allow restricted settings" lives for sideloaded
-     * apps. Falls back to the full accessibility list.
+     * Opens the system accessibility settings. Always the full list:
+     * ACTION_ACCESSIBILITY_DETAILS_SETTINGS is gated behind the privileged
+     * OPEN_ACCESSIBILITY_DETAILS_SETTINGS permission on recent Android
+     * versions, so starting it throws SecurityException for a normal app
+     * (resolveActivity still reports the activity as present). Failures are
+     * logged so they are diagnosable from the in-app diagnostic log.
      */
-    fun accessibilityDetailsIntent(context: Context): Intent {
-        val component = ComponentName(context, BlockMonitorService::class.java)
-        // ACTION_ACCESSIBILITY_DETAILS_SETTINGS is a hidden @SystemApi constant, so
-        // use its stable literal value; EXTRA_COMPONENT_NAME is public. Fall back to
-        // the full accessibility list on devices that don't handle the details page.
-        val details = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-            .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
-        return if (context.packageManager.resolveActivity(details, 0) != null) {
-            details
-        } else {
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        }
+    fun openAccessibilitySettings(activity: AppCompatActivity) {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        AppLog.d("openAccessibilitySettings: action=${intent.action}")
+        runCatching { activity.startActivity(intent) }
+            .onFailure { t -> AppLog.e("startActivity(ACCESSIBILITY_SETTINGS) failed", t) }
     }
 
     fun isAccessibilityServiceEnabled(context: Context): Boolean {        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
@@ -110,13 +106,29 @@ object SetupHelper {
     }
 
     /**
+     * Sends the user to system accessibility settings for our service, falling
+     * back to the full accessibility list if the details page cannot be
+     * started. Every failure is logged, so a crash here is diagnosable from
+     * the in-app diagnostic log.
+     */
+    /**
      * Prominent disclosure shown before sending the user to system accessibility
      * settings, as required for apps that use the Accessibility API.
      */
     fun showAccessibilityDisclosure(activity: AppCompatActivity, onContinue: () -> Unit) {
+        // On Android 13+, sideloaded apps are restricted: the toggle alone does
+        // nothing until "Allow restricted settings" is granted from the
+        // three-dot menu on the service's page. Say so up front so following
+        // this dialog is not a dead end.
+        val message = if (Build.VERSION.SDK_INT >= 33) {
+            activity.getString(R.string.a11y_disclosure_message) +
+                "\n\n" + activity.getString(R.string.restricted_settings_hint)
+        } else {
+            activity.getString(R.string.a11y_disclosure_message)
+        }
         AlertDialog.Builder(activity)
             .setTitle(R.string.a11y_disclosure_title)
-            .setMessage(R.string.a11y_disclosure_message)
+            .setMessage(message)
             .setPositiveButton(R.string.a11y_disclosure_continue) { _, _ -> onContinue() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

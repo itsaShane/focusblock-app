@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.util.Log
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -89,21 +88,27 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         store = ScheduleStore(this)
+        AppLog.d("onCreate enter, setupCompleted=${store.setupCompleted}")
         if (!store.setupCompleted) {
+            AppLog.d("onCreate: setup not done, opening SetupActivity")
             startActivity(Intent(this, SetupActivity::class.java))
             finish()
             return
         }
         homeLaunch = intent.hasCategory(Intent.CATEGORY_HOME)
+        AppLog.d("onCreate: homeLaunch=$homeLaunch")
         rememberNormalLauncher()
-        if (homeLaunch && redirectToNormalLauncher()) return
+        if (homeLaunch && redirectToNormalLauncher()) {
+            AppLog.d("onCreate: handed off to normal launcher")
+            return
+        }
         try {
             setContentView(R.layout.activity_main)
             initHome()
         } catch (t: Throwable) {
             // A crashing home screen would leave the user without a launcher,
             // so fall back to a minimal screen that can still reach Settings.
-            Log.e(TAG, "Home screen failed to initialise, showing fallback UI", t)
+            AppLog.e("home screen init failed, showing fallback UI", t)
             fallbackMode = true
             installFallbackUi()
         }
@@ -159,9 +164,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         enableBlockerButton.setOnClickListener {
+            AppLog.d("tap: enable blocker")
             Toast.makeText(this, R.string.accessibility_toast_hint, Toast.LENGTH_LONG).show()
             SetupHelper.showAccessibilityDisclosure(this) {
-                startActivity(SetupHelper.accessibilityDetailsIntent(this))
+                AppLog.d("disclosure: continue -> accessibility settings")
+                SetupHelper.openAccessibilitySettings(this)
             }
         }
         uiReady = true
@@ -169,6 +176,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppLog.d("onStart: uiReady=$uiReady fallback=$fallbackMode homeLaunch=$homeLaunch")
         if (!fallbackMode && uiReady) handler.post(clockTick)
     }
 
@@ -181,11 +189,16 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         homeLaunch = intent.hasCategory(Intent.CATEGORY_HOME)
-        if (homeLaunch && redirectToNormalLauncher()) return
+        AppLog.d("onNewIntent: homeLaunch=$homeLaunch")
+        if (homeLaunch && redirectToNormalLauncher()) {
+            AppLog.d("onNewIntent: handed off to normal launcher")
+            return
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        AppLog.d("onResume: homeLaunch=$homeLaunch uiReady=$uiReady")
         rememberNormalLauncher()
         if (homeLaunch && redirectToNormalLauncher()) return
         if (!fallbackMode && uiReady) {
@@ -195,11 +208,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openDrawer() {
+        AppLog.d("open drawer")
         startActivity(Intent(this, AppDrawerActivity::class.java))
         overridePendingTransition(R.anim.drawer_in, 0)
     }
 
     private fun openSettings() {
+        AppLog.d("open settings")
         if (!store.veryPermanentEnabled &&
             store.permanentlyBlockedPackages.isNotEmpty() &&
             store.hasPattern
@@ -290,6 +305,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestDefaultHome() {
+        AppLog.d("tap: set as home")
         rememberNormalLauncher()
         homeRoleLauncher.launch(SetupHelper.defaultHomeIntent(this))
     }
@@ -313,23 +329,35 @@ class MainActivity : AppCompatActivity() {
      */
     private fun redirectToNormalLauncher(): Boolean {
         if (redirecting) return false
-        val target = store.normalLauncherPackage ?: return false
+        val target = store.normalLauncherPackage
+        AppLog.d(
+            "redirect check: target=$target redirectEnabled=${store.redirectEnabled} " +
+                "defaultHome=${SetupHelper.isDefaultHome(this)} delegate=${store.shouldDelegateHome()}"
+        )
+        if (target == null) return false
         if (!store.redirectEnabled) return false
         if (target == packageName) return false
         if (!SetupHelper.isDefaultHome(this)) return false
         if (!store.shouldDelegateHome()) return false
         val installed = runCatching { packageManager.getPackageInfo(target, 0) }.isSuccess
         if (!installed) {
+            AppLog.d("redirect: normal launcher $target not installed, clearing it")
             store.normalLauncherPackage = null
             return false
         }
-        val intent = launcherIntentFor(target) ?: return false
+        val intent = launcherIntentFor(target)
+        if (intent == null) {
+            AppLog.d("redirect: no launch intent found for $target")
+            return false
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         redirecting = true
-        runCatching { startActivity(intent) }.onFailure {
+        runCatching { startActivity(intent) }.onFailure { t ->
+            AppLog.e("redirect: startActivity failed for $target", t)
             redirecting = false
             return false
         }
+        AppLog.d("redirect: handing home to $target")
         finish()
         overridePendingTransition(0, 0)
         return true
@@ -409,7 +437,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val TAG = "MainActivity"
         const val CLOCK_UPDATE_MS = 30_000L
         const val SWIPE_MIN_VELOCITY = 1200f
     }

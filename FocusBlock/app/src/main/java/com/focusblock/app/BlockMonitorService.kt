@@ -26,29 +26,37 @@ class BlockMonitorService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    AppLog.d("screen off")
                     handler.removeCallbacks(expiryCheckRunnable)
                     lastBlockedPackage = null
                     if (BlockUiState.isVisible) overlay.dismiss()
                 }
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT ->
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    AppLog.d("${intent.action} -> re-scan")
                     checkForeground(null, windowScanNeeded = true)
+                }
             }
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        AppLog.d("accessibility service connected")
         foregroundSource.setListener { pkg, windowScanNeeded -> checkForeground(pkg, windowScanNeeded) }
-        ContextCompat.registerReceiver(
-            this,
-            screenReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_SCREEN_ON)
-                addAction(Intent.ACTION_USER_PRESENT)
-            },
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                screenReceiver,
+                IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_USER_PRESENT)
+                },
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (t: Throwable) {
+            AppLog.e("registerReceiver failed; continuing without screen receiver", t)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -67,7 +75,10 @@ class BlockMonitorService : AccessibilityService() {
         ) {
             lastBlockedPackage = null
             handler.removeCallbacks(expiryCheckRunnable)
-            if (BlockUiState.isVisible) overlay.dismiss()
+            if (BlockUiState.isVisible) {
+                AppLog.d("gate: device locked or screen off, dismissing block surface")
+                overlay.dismiss()
+            }
             return
         }
 
@@ -132,6 +143,7 @@ class BlockMonitorService : AccessibilityService() {
     private fun handleBlockedPackage(pkg: String) {
         val remainingMs = store.temporaryAllowanceRemainingMs(pkg)
         if (remainingMs > 0L) {
+            AppLog.d("block: $pkg temporarily allowed for ${remainingMs}ms")
             scheduleRechecks()
             return
         }
@@ -148,14 +160,18 @@ class BlockMonitorService : AccessibilityService() {
             overlay.show(pkg)
             true
         } catch (t: Throwable) {
+            AppLog.e("overlay.show($pkg) failed, falling back to BlockActivity", t)
             false
         }
         if (!shownAsOverlay) {
+            AppLog.d("block: starting BlockActivity for $pkg")
             val intent = Intent(this, BlockActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 putExtra(BlockActivity.EXTRA_PACKAGE, pkg)
             }
             startActivity(intent)
+        } else {
+            AppLog.d("block: overlay shown for $pkg")
         }
     }
 
@@ -205,6 +221,7 @@ class BlockMonitorService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        AppLog.d("accessibility service destroyed")
         runCatching { unregisterReceiver(screenReceiver) }
         handler.removeCallbacks(expiryCheckRunnable)
         overlay.dismiss()

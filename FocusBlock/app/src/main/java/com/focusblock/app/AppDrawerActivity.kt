@@ -55,7 +55,10 @@ class AppDrawerActivity : AppCompatActivity() {
         // block list if it was uninstalled. onResume reloads the grid anyway.
         pendingMenuApp?.let { app ->
             if (!isInstalled(app.packageName)) {
+                AppLog.d("uninstall confirmed for ${app.packageName}, pruning block list")
                 store.removePackage(app.packageName)
+            } else {
+                AppLog.d("app-info/uninstall returned without removing ${app.packageName}")
             }
         }
         pendingMenuApp = null
@@ -156,6 +159,7 @@ class AppDrawerActivity : AppCompatActivity() {
     }
 
     private fun onAppLongPressed(app: AppInfo) {
+        AppLog.d("drawer long-press: ${app.packageName}")
         val options = arrayOf(
             getString(R.string.app_menu_app_info),
             getString(R.string.app_menu_uninstall)
@@ -163,6 +167,7 @@ class AppDrawerActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(app.label)
             .setItems(options) { _, which ->
+                AppLog.d("drawer menu: chose ${if (which == 0) "app info" else "uninstall"} for ${app.packageName}")
                 pendingMenuApp = app
                 val intent = when (which) {
                     0 -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)

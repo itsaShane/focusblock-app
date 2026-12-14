@@ -87,8 +87,9 @@ class SetupActivity : AppCompatActivity() {
             WindowEditor.show(this, store, store.windows.firstOrNull()) { refresh() }
         }
         findViewById<LinearLayout>(R.id.rowService).setOnClickListener {
+            AppLog.d("setup: tap service row")
             SetupHelper.showAccessibilityDisclosure(this) {
-                startActivity(SetupHelper.accessibilityDetailsIntent(this))
+                SetupHelper.openAccessibilitySettings(this)
             }
         }
         findViewById<LinearLayout>(R.id.rowLauncher).setOnClickListener {

@@ -89,6 +89,10 @@
     <string name="setup_missing_accessibility">App blocker service is off. Blocked apps can still be opened from your regular launcher or notifications.</string>
     <string name="accessibility_toast_hint">Turn on Use FocusBlock. On Android 13+, first tap the three-dot menu and enable Allow restricted settings</string>
     <string name="restricted_settings_hint">Android 13+ restricts sideloaded apps: on FocusBlock\'s accessibility page, tap the three-dot menu, choose \"Allow restricted settings\", then turn the switch on.</string>
+    <string name="diagnostic_log_button">Diagnostic log</string>
+    <string name="diagnostic_log_title">Diagnostic log (stored only on this device)</string>
+    <string name="copy_log">Copy</string>
+    <string name="log_copied">Log copied to clipboard</string>
     <string name="a11y_disclosure_title">Before you enable FocusBlock</string>
     <string name="a11y_disclosure_message">To block apps, Android requires FocusBlock to run an accessibility service. This lets FocusBlock see which app is currently in the foreground so it can show the block screen over blocked apps. FocusBlock does not read, log, or share any other screen content, and it has no network permission — nothing ever leaves your device. You can revoke this at any time in system settings.</string>
     <string name="a11y_disclosure_continue">Continue to settings</string>
